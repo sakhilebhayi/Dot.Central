@@ -66,10 +66,14 @@ class BackupSqliteDatabase extends Command
 
                 return self::FAILURE;
             }
-        } elseif (! copy($source, $target)) {
-            $this->error("Could not copy {$source} to {$target}.");
-
-            return self::FAILURE;
+        } else {
+            // No SQLite3 extension: VACUUM INTO, which is also a consistent snapshot. A plain file copy is not: in WAL
+            // mode the newest commits live in the -wal file and would be missing (EA-2).
+            @unlink($target);
+            $pdo = new \PDO('sqlite:'.$source);
+            $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+            $pdo->prepare('VACUUM INTO ?')->execute([$target]);
+            $pdo = null;
         }
 
         if ($this->option('check')) {
