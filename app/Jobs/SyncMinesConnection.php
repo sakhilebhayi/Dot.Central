@@ -20,7 +20,17 @@ class SyncMinesConnection implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 600;
+    /**
+     * Below the database queue's retry_after (90 s, config/queue.php): a longer timeout let the next minute's worker
+     * re-reserve a still-running sync, fail it, release the unique lock and start an overlapping one (EA-2, F-02). The
+     * cursor only advances after a delta is applied, so a sync cut short simply continues on the next run.
+     */
+    public int $timeout = 80;
+
+    public bool $failOnTimeout = true;
+
+    /** The unique lock expires on its own if a worker dies mid-sync, so the connection is never silently dropped. */
+    public int $uniqueFor = 900;
 
     public function __construct(public readonly int $connectionId, public readonly string $trigger = 'schedule') {}
 

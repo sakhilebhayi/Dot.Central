@@ -37,7 +37,27 @@ Guarded by `DeploymentWorkflowsTest`: triggers, the quality gate, and that no se
 
 ## 4. Backups and retention
 
-- Database nightly dump plus WAL/point-in-time if available. Tables that cannot be rebuilt from Dot.Mines: `audit_log`, `shifts`, `shift_handovers`, `shift_unit_summaries`, `shift_lineups`, `lineup_*`, `shift_operator_assignments`, `downtime_classifications`, `operational_exceptions`, `exception_events`, `alert_events`, `operators`, `control_room_settings`, `shift_types`, `downtime_reasons`, `mines_connections` (encrypted tokens; `APP_KEY` must be backed up with them).
+Production is one SQLite file (`database/database.sqlite`, WAL mode). Restore points, as of EA-2 (2026-12-01):
+
+| Copy | Where | When | Kept |
+| --- | --- | --- | --- |
+| Pre-deploy restore point | `storage/backups/central-predeploy-<YYYYmmdd-HHMMSS>.sqlite` on the host | every deploy, in maintenance mode, before `migrate`; SQLite online backup API, then `PRAGMA integrity_check` (the deploy stops if either fails) | newest 2 |
+| Nightly encrypted archive | InfoDot `backups.yml` host script (key `central`), on the same host | 02:40 nightly, and on demand (`mode=run`); `mode=verify` decrypts and integrity-checks it | script's retention |
+| App's own daily copy | `storage/backups/central-YYYY-MM-DD.sqlite` | 02:15 by `central:backup-database`: **paused** by the essential-only cron order | 14 |
+
+No copy is kept off the host yet (owner item). Every EA deploy is preceded by `backups.yml` `mode=run`, then `mode=verify`.
+
+**Restore from the pre-deploy point** (a migration or release went wrong):
+1. `php artisan down` (the deploy leaves the site down if it failed after the restore point).
+2. `cd database && cp database.sqlite database.sqlite.broken-$(date +%Y%m%d-%H%M%S)`; remove `database.sqlite-wal` and `database.sqlite-shm`.
+3. `cp ../storage/backups/central-predeploy-<newest>.sqlite database.sqlite`.
+4. Put the code back on the release that matches the copy: `git reset --hard <previous release sha>` (the deploy log prints "Current release"), then `composer install --no-dev --optimize-autoloader` and `php artisan config:cache route:cache view:cache`.
+5. `php -r 'echo (new PDO("sqlite:database/database.sqlite"))->query("PRAGMA integrity_check")->fetchColumn(), PHP_EOL;'` must print `ok`.
+6. `php artisan up`; check `/up` (it queries the database) and `/login` (302 to `/sso/login`).
+
+**Restore from the nightly archive:** InfoDot `backups.yml` `mode=restore-test` proves an archive restores; a real restore follows that runbook in the InfoDot repository (decrypt, then steps 2 to 6 above).
+
+- Tables that cannot be rebuilt from Dot.Mines: `audit_log`, `shifts`, `shift_handovers`, `shift_unit_summaries`, `shift_lineups`, `lineup_*`, `shift_operator_assignments`, `downtime_classifications`, `operational_exceptions`, `exception_events`, `alert_events`, `operators`, `control_room_settings`, `shift_types`, `downtime_reasons`, `mines_connections` (encrypted tokens; `APP_KEY` must be backed up with them).
 - Mirror tables (`equipment`, `equipment_metrics`, `equipment_status_events`, `production_records`, `mine_areas`, `geofences`, `integration_*`) rebuild from Dot.Mines on the next sync, except `equipment_status_events`, which are observations of transitions and are lost if dropped (stoppage history for closed shifts is preserved in `shift_unit_summaries`).
 - Keep `integration_webhook_deliveries` and `integration_sync_runs` for at least 90 days; prune older rows with a scheduled job when volume requires it (not built).
 

@@ -21,14 +21,22 @@ class FlushMemoryOutbox implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 1;
+    /** Releases while another flush for the team runs count as attempts (EA-2, F-01). */
+    public int $tries = 5;
+
+    public int $maxExceptions = 1;
+
+    public int $timeout = 80;
 
     public function __construct(public readonly int $teamId) {}
 
     /** @return list<object> */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping('memory-outbox:'.$this->teamId))->dontRelease()];
+        // A flush for a team that is already flushing is retried shortly instead of dropped: a row written after the
+        // running flush read its batch would otherwise wait for the paused backstop. The lock expires on its own if a
+        // worker dies mid-flush, so a team's outbox can never be stuck behind a dead lock (EA-2, F-01).
+        return [(new WithoutOverlapping('memory-outbox:'.$this->teamId))->releaseAfter(30)->expireAfter(180)];
     }
 
     public function handle(MemoryClientFactory $clients): void

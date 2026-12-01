@@ -26,14 +26,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Only a successful CI run deploys; a manual run must be confirmed.
+    # EA-2 (O-03): a CI run only counts when it ran for a PUSH to main (a pull request from a branch that happens to be
+    # called main cannot trigger it), and a manual run must be dispatched from main.
     if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
-      || (github.event_name == 'workflow_dispatch' && github.event.inputs.confirm == 'deploy')
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
+      || (github.event_name == 'workflow_dispatch' && github.event.inputs.confirm == 'deploy' && github.ref == 'refs/heads/main')
+    env:
+      # The exact commit CI tested (a CI-triggered run) or the commit the manual run was dispatched at. The assets are
+      # built from it and the host is reset to it: never to whatever main has moved on to since.
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ env.DEPLOY_SHA }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -57,7 +64,7 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
               "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-              DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}" \
+              DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}" DEPLOY_SHA="$DEPLOY_SHA" \
               'bash -s' <<'DEPLOY'
           set -euo pipefail
           cd "$DEPLOY_PATH"
@@ -67,10 +74,18 @@ jobs:
           echo "== Current release: $(git rev-parse --short HEAD)"
           git fetch origin main
 
-          # Maintenance mode only for the risky window (migrations).
+          # EA-2 (O-03): deploy exactly the tested commit, and only one that is on main.
+          printf '%s' "$DEPLOY_SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::DEPLOY_SHA is not a commit id"; exit 1; }
+          git merge-base --is-ancestor "$DEPLOY_SHA" origin/main || { echo "::error::$DEPLOY_SHA is not on origin/main; refusing to deploy it"; exit 1; }
+          if [ "$(git rev-parse HEAD)" != "$DEPLOY_SHA" ] && git merge-base --is-ancestor "$DEPLOY_SHA" HEAD; then
+            # Never roll the live code back to an older commit (its assets would replace the newer build too).
+            echo "::error::$DEPLOY_SHA is older than the live release $(git rev-parse --short HEAD); not deploying it"; exit 1
+          fi
+
+          # Maintenance mode only for the risky window (restore point and migrations).
           $PHP artisan down --retry=30 || true
 
-          git reset --hard origin/main
+          git reset --hard "$DEPLOY_SHA"
 
           # Document root already moved to <app>/public (the standard layout, InfoDot S-2e)? Then the tracked root
           # .htaccess (Require all denied, written for the layout where the app folder sits INSIDE the web root) would sit
@@ -89,6 +104,12 @@ jobs:
           fi
 
           composer install --no-interaction --optimize-autoloader --no-dev
+
+          # EA-2 (O-02): a consistent, integrity-checked copy of the SQLite database before any migration, taken in
+          # maintenance mode with the SQLite online backup API (storage/backups/central-predeploy-<timestamp>.sqlite,
+          # the newest 2 kept). A failed copy or check stops the deploy here, before the schema is touched; the site
+          # stays in maintenance mode for a person to look. Restore: docs/dot-central/08-deployment-and-recovery.md.
+          $PHP artisan central:backup-database --label=predeploy --keep=2 --check
 
           $PHP artisan migrate --force
 

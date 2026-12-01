@@ -40,8 +40,11 @@ return [
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
             'busy_timeout' => (int) env('DB_BUSY_TIMEOUT', 5000),
             'journal_mode' => env('DB_JOURNAL_MODE', 'WAL'),
-            'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // EA-2 (P-05). WAL + NORMAL is the standard durable pairing. IMMEDIATE takes the write lock when a transaction
+            // begins, so a read-then-write transaction waits on busy_timeout instead of failing with SQLITE_BUSY when it
+            // upgrades. Every transaction here is short and none wraps an HTTP call (checked 2026-12-01): keep it so.
+            'synchronous' => env('DB_SYNCHRONOUS', 'NORMAL'),
+            'transaction_mode' => env('DB_TRANSACTION_MODE', 'IMMEDIATE'),
         ],
 
         'mysql' => [

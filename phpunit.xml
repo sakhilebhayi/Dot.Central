@@ -21,6 +21,8 @@
         </include>
     </source>
     <php>
+        <!-- One process runs the app and dot-sso-client suites (~920 tests); usage creeps to ~120 MB, so 128 MB fails at random places (EA-2). -->
+        <ini name="memory_limit" value="512M"/>
         <env name="DOT_CRON_ESSENTIAL_ONLY" value="false"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>

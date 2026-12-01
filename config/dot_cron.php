@@ -15,5 +15,12 @@ return [
     ],
 
     // This platform's scheduled jobs that send email or notifications (matched against the command or name).
-    'essential' => [],
+    // EA-2 (O-01): the stale-session scan sends AlertRaisedNotification, and the rule evaluation raises the
+    // time-based alerts and exceptions people are notified about (unacknowledged alerts, overrun shifts).
+    // Mines sync, engine hours, the Memory backstop and the app's own nightly copy stay paused by the owner order;
+    // InfoDot backups.yml keeps the nightly encrypted backup of this database.
+    'essential' => [
+        'central:scan-stale-sessions',
+        'rules:evaluate',
+    ],
 ];
