@@ -5,9 +5,11 @@
                 <h1 style="font-family:var(--font-display);font-size:1.625rem;font-weight:800;color:var(--text-primary);margin:0 0 0.25rem;">Agents</h1>
                 <p style="font-size:0.8rem;color:var(--text-muted);margin:0;">AI-agent command centre — configure and converse with Claude-powered agents.</p>
             </div>
+            @can('create', App\Models\Agent::class)
             <a href="{{ route('agents.create') }}" class="dot-btn dot-btn-primary">
                 New Agent
             </a>
+            @endcan
         </div>
 
         <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:0.875rem;overflow:hidden;">
@@ -18,10 +20,12 @@
                     </div>
                     <div style="font-family:var(--font-display);font-size:1rem;font-weight:700;color:var(--text-primary);margin-bottom:0.5rem;">No agents yet</div>
                     <p style="font-size:0.8rem;color:var(--text-muted);margin:0 0 1.5rem;">No agents are configured for this team. An agent is a Claude-backed persona with a system prompt and a set of skills.</p>
+                    @can('create', App\Models\Agent::class)
                     <a href="{{ route('agents.create') }}" class="dot-btn dot-btn-primary">
                         <span class="material-symbols-rounded" style="font-size:16px;">add_circle</span>
                         Create an agent
                     </a>
+                    @endcan
                 </div>
             @else
                 <table style="width:100%;border-collapse:collapse;">

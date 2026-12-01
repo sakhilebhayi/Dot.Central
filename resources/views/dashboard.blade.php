@@ -11,7 +11,9 @@
                 <p class="ov-head__sub">These are the agents of {{ auth()->user()->currentTeam?->name ?? 'your team' }}. Skills are shared by every team. Conversations, messages and tokens count only your own.</p>
             </div>
             <div class="ov-head__action ov-a2">
+                @can('create', App\Models\Agent::class)
                 <a href="{{ route('agents.create') }}" class="ov-btn ov-btn--primary" data-primary-action="new-agent">New agent</a>
+                @endcan
             </div>
         </section>
 

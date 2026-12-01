@@ -107,7 +107,8 @@ class ControlRoomTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_raising_an_alert_notifies_the_rest_of_the_team(): void
+    /** EA-3 (S-12): the people who can see the room, not the whole team. */
+    public function test_raising_an_alert_notifies_the_people_who_can_see_the_room(): void
     {
         $owner = User::factory()->withPersonalTeam()->create();
         $team = $owner->currentTeam;
@@ -118,7 +119,9 @@ class ControlRoomTest extends TestCase
         $raiser->switchTeam($team);
 
         $controlRoom = ControlRoom::factory()->for($team)->create();
-        $controlRoom->users()->attach($raiser);
+        $controlRoom->users()->attach([$raiser->id, $teammate->id]);
+        $elsewhere = User::factory()->create();
+        $team->users()->attach($elsewhere, ['role' => 'operator']); // in the team, not assigned to this room
 
         $this->actingAs($raiser)->post(route('control-rooms.alerts.store', $controlRoom), [
             'severity' => 'critical',
@@ -134,5 +137,6 @@ class ControlRoomTest extends TestCase
         $this->assertSame(1, $teammate->fresh()->unreadNotifications()->count());
         $this->assertSame(1, $owner->fresh()->unreadNotifications()->count());
         $this->assertSame(0, $raiser->fresh()->unreadNotifications()->count());
+        $this->assertSame(0, $elsewhere->fresh()->unreadNotifications()->count(), 'an operator of another room hears nothing');
     }
 }

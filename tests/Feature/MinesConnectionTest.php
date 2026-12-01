@@ -76,7 +76,7 @@ class MinesConnectionTest extends TestCase
     {
         $owner = User::factory()->withPersonalTeam()->create();
         $room = ControlRoom::factory()->for($owner->currentTeam)->create();
-        $connection = MinesConnection::factory()->for($room)->create(['api_token' => 'keep-me']);
+        $connection = MinesConnection::factory()->for($room)->create(['api_token' => 'keep-me', 'base_url' => 'https://mines.example.test']);
 
         $this->actingAs($owner)->put(route('control-rooms.connection.update', $room), [
             'base_url' => 'https://mines.example.test',
@@ -87,6 +87,22 @@ class MinesConnectionTest extends TestCase
 
         $this->assertSame('keep-me', $connection->fresh()->api_token);
         $this->assertSame(300, $connection->fresh()->provider_cadence_seconds);
+    }
+
+    /** EA-3 (S-04): the saved token is never sent to a new address on its own. */
+    public function test_changing_the_address_requires_the_token_again(): void
+    {
+        $owner = User::factory()->withPersonalTeam()->create();
+        $room = ControlRoom::factory()->for($owner->currentTeam)->create();
+        $connection = MinesConnection::factory()->for($room)->create(['api_token' => 'keep-me', 'base_url' => 'https://mines.example.test']);
+        $form = ['base_url' => 'https://elsewhere.example.test', 'api_token' => '', 'provider_cadence_seconds' => 300, 'timezone' => 'UTC'];
+
+        $this->actingAs($owner)->put(route('control-rooms.connection.update', $room), $form)->assertSessionHasErrors('api_token');
+        $this->assertSame('https://mines.example.test', $connection->fresh()->base_url);
+
+        $this->actingAs($owner)->put(route('control-rooms.connection.update', $room), ['api_token' => 'new-token'] + $form)->assertSessionHasNoErrors();
+        $this->assertSame('https://elsewhere.example.test', $connection->fresh()->base_url);
+        $this->assertSame('new-token', $connection->fresh()->api_token);
     }
 
     public function test_the_token_is_never_rendered(): void

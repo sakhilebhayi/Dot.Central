@@ -2,7 +2,9 @@
     <div style="padding:2rem 2.5rem;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem;">
             <h1 style="font-family:var(--font-display);font-size:1.5rem;font-weight:800;color:var(--text-primary);margin:0;">{{ $agent->name }}</h1>
+            @can('update', $agent)
             <a href="{{ route('agents.edit', $agent) }}" style="font-size:0.75rem;color:var(--text-muted);text-decoration:none;">Edit →</a>
+            @endcan
         </div>
         <p style="font-size:0.8rem;color:var(--text-muted);margin:0 0 1rem;">{{ $agent->description ?? 'No description.' }}</p>
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use App\Models\Concerns\HasTeamScope;
 use Database\Factories\AgentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Agent extends Model
 {
     /** @use HasFactory<AgentFactory> */
-    use HasFactory, HasTeamScope;
+    use Auditable, HasFactory, HasTeamScope;
 
     protected $fillable = [
         'team_id', 'name', 'slug', 'description', 'system_prompt',
@@ -25,6 +26,15 @@ class Agent extends Model
         'capabilities' => 'array',
     ];
 
+    /** EA-3 (S-08): agent changes are audited; they belong to the team, not to a control room. */
+    protected array $auditRedacted = [];
+
+    public function auditControlRoom(): ?ControlRoom
+    {
+        return null;
+    }
+
+    /** @return BelongsTo<Team, $this> */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);

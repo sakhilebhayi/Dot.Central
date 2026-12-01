@@ -6,6 +6,7 @@ use App\Models\Agent;
 use App\Models\Conversation;
 use App\Services\AgentChatService;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Validate;
@@ -61,6 +62,16 @@ class AgentChat extends Component
     public function send(): void
     {
         $this->validate();
+
+        // EA-3 (S-07): every message spends the organisation's AI key. 20 a minute per person is far above a person
+        // typing and far below a script.
+        $key = 'agent-chat:'.auth()->id();
+        if (RateLimiter::tooManyAttempts($key, 20)) {
+            $this->error = 'Too many messages in a minute. Wait '.RateLimiter::availableIn($key).' seconds and try again.';
+
+            return;
+        }
+        RateLimiter::hit($key, 60);
 
         $this->sending = true;
         $this->error = null;

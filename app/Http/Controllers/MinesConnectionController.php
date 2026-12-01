@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\ControlRoom;
 use App\Models\MinesConnection;
+use App\Rules\IntegrationUrl;
 use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -33,7 +35,7 @@ class MinesConnectionController extends Controller
         $this->authorize('manage', $controlRoom);
 
         $validated = $request->validate([
-            'base_url' => ['required', 'url', 'max:255'],
+            'base_url' => ['required', 'url', 'max:255', new IntegrationUrl],
             'mines_team_id' => ['nullable', 'integer', 'min:1'],
             'api_token' => ['nullable', 'string', 'max:2000'],
             'webhook_secret' => ['nullable', 'string', 'max:2000'],
@@ -42,8 +44,17 @@ class MinesConnectionController extends Controller
             'status' => ['nullable', Rule::in(['unverified', 'disabled'])],
         ]);
 
+        $existing = $controlRoom->minesConnection;
+        $baseUrl = rtrim($validated['base_url'], '/');
+
+        // EA-3 (S-04): the stored token is never sent to a new address on its own. Changing the address means typing
+        // the token again, so whoever moves the connection must already hold the credential.
+        if ($existing !== null && $existing->api_token !== null && $existing->base_url !== $baseUrl && ($validated['api_token'] ?? '') === '') {
+            throw ValidationException::withMessages(['api_token' => 'Enter the API token again: the address changed, and the saved token is never sent to a new address.']);
+        }
+
         $attributes = [
-            'base_url' => rtrim($validated['base_url'], '/'),
+            'base_url' => $baseUrl,
             'mines_team_id' => $validated['mines_team_id'] ?? null,
             'provider_cadence_seconds' => $validated['provider_cadence_seconds'],
             'timezone' => $validated['timezone'],

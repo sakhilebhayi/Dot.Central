@@ -3,8 +3,12 @@
 namespace App\Providers;
 
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Listeners\AuditAccessChanges;
+use App\Models\Agent;
+use App\Models\AgentKnowledge;
 use App\Models\Team;
 use App\Models\User;
+use App\Policies\AgentPolicy;
 use App\Services\Rules\ExceptionShiftBlockers;
 use App\Services\Shifts\ShiftBlockers;
 use App\Support\EssentialCron;
@@ -32,6 +36,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // EA-3 (S-08): access changes, sign-ins and refusals are audited.
+        Event::subscribe(AuditAccessChanges::class);
+
+        // EA-3 (S-07): one policy decides who shapes agents and their knowledge.
+        Gate::policy(Agent::class, AgentPolicy::class);
+        Gate::policy(AgentKnowledge::class, AgentPolicy::class);
+
         // /up checks the things a release can break (EA-2, O-04): the database answers a query and the cache
         // round-trips. A failure makes /up answer 500, which fails the deploy's health check.
         Event::listen(DiagnosingHealth::class, static function (): void {

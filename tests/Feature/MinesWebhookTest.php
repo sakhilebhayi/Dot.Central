@@ -7,13 +7,14 @@ use App\Models\ControlRoom;
 use App\Models\Equipment;
 use App\Models\IntegrationWebhookDelivery;
 use App\Models\MinesConnection;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
  * Dot.Mines signs each delivery: X-Mines-Signature: t=<unix>,v1=hmac_sha256(t.body, secret).
- * Deliveries are stored before they are applied, deduped on X-Mines-Delivery,
+ * Deliveries are stored before they are applied, deduped on a hash of the signed body (EA-3),
  * and never make Dot.Mines retry a poison payload.
  */
 class MinesWebhookTest extends TestCase
@@ -58,16 +59,17 @@ class MinesWebhookTest extends TestCase
         $this->assertSame($equipment->id, $alert->equipment_id);
         $delivery = IntegrationWebhookDelivery::firstOrFail();
         $this->assertSame('applied', $delivery->status);
-        $this->assertSame('d-1', $delivery->delivery_id);
+        // EA-3 (S-10): keyed by the signed body, never by the unsigned delivery header.
+        $this->assertStringStartsWith('sha256:', $delivery->delivery_id);
     }
 
     public function test_tampered_bodies_and_skewed_timestamps_are_rejected(): void
     {
         $connection = $this->connection();
 
-        $this->deliver($connection, 'alert.triggered', $this->alertData(), ['secret' => 'wrong'])->assertStatus(400);
-        $this->deliver($connection, 'alert.triggered', $this->alertData(), ['t' => time() - 3600])->assertStatus(400);
-        $this->deliver($connection, 'alert.triggered', $this->alertData(), ['signature' => 'garbage'])->assertStatus(400);
+        $this->deliver($connection, 'alert.triggered', $this->alertData(), ['secret' => 'wrong'])->assertStatus(401);
+        $this->deliver($connection, 'alert.triggered', $this->alertData(), ['t' => time() - 3600])->assertStatus(401);
+        $this->deliver($connection, 'alert.triggered', $this->alertData(), ['signature' => 'garbage'])->assertStatus(401);
 
         $this->assertSame(0, Alert::count());
         $this->assertSame(0, IntegrationWebhookDelivery::count());
@@ -75,14 +77,18 @@ class MinesWebhookTest extends TestCase
 
     public function test_replays_are_ignored_and_unknown_or_disabled_connections_are_refused(): void
     {
+        $this->freezeTime();
         $connection = $this->connection();
         Equipment::factory()->for($connection->controlRoom)->create(['mines_machine_id' => 7]);
 
         $this->deliver($connection, 'alert.triggered', $this->alertData())->assertOk();
         $this->deliver($connection, 'alert.triggered', $this->alertData())->assertOk()->assertJson(['status' => 'ignored']);
+        // EA-3 (S-10): a captured delivery replayed with a fresh, unsigned delivery header is still a duplicate.
+        $this->deliver($connection, 'alert.triggered', $this->alertData(), ['delivery' => 'forged-new-id'])->assertOk()->assertJson(['status' => 'ignored']);
         $this->assertSame(1, Alert::count());
 
-        $this->call('POST', '/webhooks/mines/999999', [], [], [], ['HTTP_X_MINES_SIGNATURE' => 't=1,v1=x'], '{}')->assertNotFound();
+        // EA-3 (S-10): an unknown connection answers exactly like a bad signature, so ids cannot be enumerated.
+        $this->call('POST', '/webhooks/mines/999999', [], [], [], ['HTTP_X_MINES_SIGNATURE' => 't=1,v1=x'], '{}')->assertStatus(401);
         // A mistyped endpoint (anything but the numeric connection id) is a 404, never a 500 that makes the sender retry for hours.
         $this->call('POST', '/webhooks/mines/not-a-connection-id', [], [], [], ['HTTP_X_MINES_SIGNATURE' => 't=1,v1=x'], '{}')->assertNotFound();
 
@@ -90,7 +96,7 @@ class MinesWebhookTest extends TestCase
         $this->deliver($disabled, 'alert.triggered', $this->alertData(), ['delivery' => 'd-2'])->assertStatus(202)->assertJson(['status' => 'ignored']);
 
         $noSecret = $this->connection(['webhook_secret' => null]);
-        $this->deliver($noSecret, 'alert.triggered', $this->alertData(), ['delivery' => 'd-3'])->assertStatus(503);
+        $this->deliver($noSecret, 'alert.triggered', $this->alertData(), ['delivery' => 'd-3'])->assertStatus(401);
     }
 
     public function test_machine_offline_updates_the_mirror_and_unknown_events_are_ignored(): void
@@ -149,5 +155,26 @@ class MinesWebhookTest extends TestCase
         $this->assertNull($equipment->fresh()->mines_operator_id);
 
         $this->deliver($connection, 'operator.assigned', ['machine_id' => 999] + $assigned, ['delivery' => 'd-3'])->assertOk()->assertJson(['status' => 'ignored']);
+    }
+
+    /** EA-3 (F-04): a busy database is not a poison payload: Dot.Mines is asked to deliver again, and the retry applies. */
+    public function test_a_transient_database_failure_asks_for_a_redelivery_that_is_then_applied(): void
+    {
+        $this->freezeTime();
+        $connection = $this->connection();
+        Equipment::factory()->for($connection->controlRoom)->create(['mines_machine_id' => 7]);
+        $calls = 0;
+        Alert::creating(function () use (&$calls) {
+            if ($calls++ === 0) {
+                throw new QueryException('sqlite', 'insert into alerts', [], new \PDOException('SQLSTATE[HY000]: General error: 5 database is locked'));
+            }
+        });
+
+        $this->deliver($connection, 'alert.triggered', $this->alertData())->assertStatus(503);
+        $this->assertSame('retryable', IntegrationWebhookDelivery::sole()->status);
+
+        $this->deliver($connection, 'alert.triggered', $this->alertData())->assertOk()->assertJson(['status' => 'applied']);
+        $this->assertSame('applied', IntegrationWebhookDelivery::sole()->status);
+        $this->assertSame(1, Alert::count());
     }
 }

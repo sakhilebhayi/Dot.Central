@@ -32,11 +32,15 @@ class AgentKnowledgeController extends Controller
 
     public function create(): View
     {
+        $this->authorize('manageKnowledge', AgentKnowledge::class);
+
         return view('agent-knowledge.create');
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorize('manageKnowledge', AgentKnowledge::class);
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'input_mode' => ['required', 'in:text,file'],
@@ -87,6 +91,8 @@ class AgentKnowledgeController extends Controller
 
     public function destroy(Request $request, AgentKnowledge $agentKnowledge): RedirectResponse
     {
+        $this->authorize('manageKnowledge', $agentKnowledge);
+
         $agentKnowledge->delete();
 
         return redirect()->route('agent-knowledge.index');

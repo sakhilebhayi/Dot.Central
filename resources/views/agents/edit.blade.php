@@ -56,7 +56,9 @@
             </div>
             @endif
             <p style="font-size:0.72rem;color:var(--text-muted);margin:-0.5rem 0 1.5rem;">
+                @can('manageKnowledge', App\Models\AgentKnowledge::class)
                 <a href="{{ route('agent-knowledge.create') }}" style="color:var(--text-muted);">+ Upload a new document</a>
+                @endcan
             </p>
 
             <div style="margin-bottom:1.5rem;">

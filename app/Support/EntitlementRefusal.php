@@ -56,6 +56,11 @@ class EntitlementRefusal
                 'title' => "Dot.Central is waiting to be switched on for {$for}",
                 'body' => 'The request is in and has not been completed. Platforms in InfoDot shows where it stands.',
             ],
+            'not_a_member' => [
+                'stamp' => 'NOT A MEMBER',
+                'title' => "You are no longer a member of {$for}",
+                'body' => 'InfoDot no longer lists you in this company, so its control rooms are closed to you. If this is a mistake, ask an owner or administrator of the company to add you again in InfoDot.',
+            ],
             'not_permitted_for_you' => [
                 'stamp' => 'NOT ON YOUR LIST',
                 'title' => "{$for} has not given you Dot.Central",

@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\MemoryConnection;
 use App\Models\Team;
+use App\Rules\IntegrationUrl;
 use App\Services\Audits;
 use App\Services\Memory\Exceptions\MemoryCredentialRejected;
 use App\Services\Memory\Exceptions\MemoryException;
 use App\Services\Memory\MemoryClientFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class MemoryConnectionController extends Controller
 {
@@ -20,12 +22,17 @@ class MemoryConnectionController extends Controller
         abort_unless($team instanceof Team, 403);
 
         $validated = $request->validate([
-            'base_url' => ['required', 'url', 'max:255'],
+            'base_url' => ['required', 'url', 'max:255', new IntegrationUrl],
             'api_token' => ['nullable', 'string', 'max:2000'],
             'enabled' => ['nullable', 'boolean'],
         ]);
 
         $connection = MemoryConnection::withoutGlobalScopes()->firstOrNew(['team_id' => $team->id]);
+
+        // EA-3 (S-04): the saved token never follows a changed address on its own.
+        if ($connection->exists && $connection->api_token !== null && rtrim((string) $connection->base_url, '/') !== rtrim($validated['base_url'], '/') && ($validated['api_token'] ?? '') === '') {
+            throw ValidationException::withMessages(['api_token' => 'Enter the API token again: the address changed, and the saved token is never sent to a new address.']);
+        }
         $attributes = ['base_url' => $validated['base_url'], 'enabled' => (bool) ($validated['enabled'] ?? false)];
         if (($validated['api_token'] ?? '') !== '') {
             $attributes['api_token'] = $validated['api_token'];

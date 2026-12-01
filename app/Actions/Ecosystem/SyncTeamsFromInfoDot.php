@@ -121,7 +121,7 @@ class SyncTeamsFromInfoDot
             return; // the local owner needs no membership row
         }
 
-        $localRole = $this->localRole($role);
+        $localRole = self::localRole($role);
 
         if ($user->belongsToTeam($team)) {
             $team->users()->updateExistingPivot($user->id, ['role' => $localRole]);
@@ -153,7 +153,7 @@ class SyncTeamsFromInfoDot
         }
     }
 
-    private function localRole(string $infodotRole): string
+    public static function localRole(string $infodotRole): string
     {
         return match ($infodotRole) {
             'owner', 'admin' => Role::Administrator->value,

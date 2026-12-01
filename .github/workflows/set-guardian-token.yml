@@ -12,6 +12,9 @@ on:
         description: 'Type "provision" to confirm writing GUARDIAN_TOKEN to production'
         required: true
 
+permissions:
+  contents: read
+
 concurrency:
   group: central-production-deploy
   cancel-in-progress: false
@@ -45,27 +48,34 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
 
+      # EA-3 (S-13): the token travels on SSH's stdin (first line), never on a command line where the host's process
+      # list would show it, and .env keeps owner-only permissions.
       - name: Provision token
+        env:
+          GUARDIAN_TOKEN: ${{ secrets.GUARDIAN_TOKEN }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
-              "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-              DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}" \
-              GUARDIAN_TOKEN="${{ secrets.GUARDIAN_TOKEN }}" \
-              'bash -s' <<'PROVISION'
+          {
+            printf '%s\n' "$GUARDIAN_TOKEN"
+            cat <<'PROVISION'
           set -euo pipefail
           cd "$DEPLOY_PATH"
           PHP=php
+          umask 077
 
-          # Idempotent upsert: drop any existing GUARDIAN_TOKEN line, append
-          # the current one. Never echo the value.
+          # Idempotent upsert: drop any existing GUARDIAN_TOKEN line, append the current one. Never echo the value.
           touch .env
           grep -v '^GUARDIAN_TOKEN=' .env > .env.guardian-tmp || true
           printf 'GUARDIAN_TOKEN=%s\n' "$GUARDIAN_TOKEN" >> .env.guardian-tmp
+          chmod 600 .env.guardian-tmp
           mv .env.guardian-tmp .env
 
           $PHP artisan config:cache
-          echo "GUARDIAN_TOKEN provisioned and config cache rebuilt."
+          echo "GUARDIAN_TOKEN provisioned and config cache rebuilt (.env mode $(stat -c %a .env 2>/dev/null || echo '?'))."
           PROVISION
+          } | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+              "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+              DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}" \
+              'IFS= read -r GUARDIAN_TOKEN && export GUARDIAN_TOKEN && exec bash -s'
 
       - name: Verify from outside
         env:
