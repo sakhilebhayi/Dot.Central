@@ -25,7 +25,7 @@
         <link rel="stylesheet" href="{{ asset('dot-ui/css/dot-type.min.css') }}">
 
         {{-- No Vite bundle on purpose: an error page must render even when the build is missing. --}}
-        <script>try { if (localStorage.getItem('dot-central-theme') === 'light') { document.documentElement.setAttribute('data-theme', 'light'); } } catch (e) {}</script>
+        <script @if (\Illuminate\Support\Facades\Vite::cspNonce()) nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}" @endif>try { if (localStorage.getItem('dot-central-theme') === 'light') { document.documentElement.setAttribute('data-theme', 'light'); } } catch (e) {}</script>
         <style>
             :root {
                 --ground: #0f141b;

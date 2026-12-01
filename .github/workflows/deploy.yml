@@ -100,6 +100,9 @@ jobs:
           for target in build images dot-ui favicon-16x16.png favicon-32x32.png apple-touch-icon.png robots.txt; do
             ln -sfn "central/public/${target}" "$DOCROOT/${target}"
           done
+          # security.txt (EA-1). Only the one file: the docroot's .well-known also holds cPanel's ACME challenges.
+          mkdir -p "$DOCROOT/.well-known"
+          ln -sfn "../central/public/.well-known/security.txt" "$DOCROOT/.well-known/security.txt"
           DEPLOY
 
       - name: Transfer built assets

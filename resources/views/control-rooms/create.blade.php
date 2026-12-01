@@ -4,7 +4,7 @@
 
         <x-validation-errors class="mb-4" />
 
-        <form method="POST" action="{{ route('control-rooms.store') }}" onsubmit="var b=this.querySelector('button[type=submit]');setTimeout(function(){b.disabled=true;b.innerText='Creating…';},0);">
+        <form method="POST" action="{{ route('control-rooms.store') }}" data-busy="Creating…">
             @csrf
 
             <div style="margin-bottom:1rem;">
