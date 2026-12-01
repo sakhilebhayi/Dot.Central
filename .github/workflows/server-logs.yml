@@ -1,14 +1,17 @@
 name: Server Logs
 
-# Read-only: tail the newest Laravel log so failures are diagnosable
-# without shell access. Fixed command on purpose; this workflow must never
+# Read-only: summarise the newest Laravel log (redacted, see the step below) so
+# failures are diagnosable without shell access. Fixed command on purpose; this workflow must never
 # become a general remote shell.
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   logs:
-    name: Tail latest Laravel log
+    name: Summarise latest Laravel log (redacted)
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -20,7 +23,11 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
 
-      - name: Tail log
+      # The repository is PUBLIC, so anyone can read this run's output (EA-1, finding S-02). The raw log is never
+      # printed: it can hold emails, names, SQL bindings, claim codes and signed links. What is printed: entry
+      # counts by level, then the last 30 entries' level and message only (no context JSON, no stack trace), with
+      # email addresses, URLs, long digit runs, long tokens and quoted values replaced by placeholders.
+      - name: Summarise log (redacted)
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
               "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
@@ -28,15 +35,20 @@ jobs:
               'bash -s' <<'LOGS'
           set -euo pipefail
           cd "$DEPLOY_PATH"
-          # The application log, not whichever file was written last: the cron
-          # logs are rewritten every minute and would always win.
+          # The application log, not whichever file was written last: the cron logs are rewritten every minute.
           latest=$(ls -1t storage/logs/laravel*.log 2>/dev/null | head -1 || true)
           if [ -z "$latest" ]; then
             echo "No application log (storage/logs/laravel*.log) yet."
             exit 0
           fi
-          echo "== $latest (last 120 lines)"
-          tail -120 "$latest"
+          echo "== $(basename "$latest"): entries by level"
+          grep -oE '^\[[0-9-]+ [0-9:]+\] [a-z]+\.[A-Z]+' "$latest" | awk '{print $3}' | sort | uniq -c | sort -rn || true
+          echo "== last 30 entries (level and message only, redacted)"
+          grep -E '^\[[0-9-]+ [0-9:]+\] [a-z]+\.[A-Z]+:' "$latest" | tail -30 \
+            | sed -E 's/ \{.*$//; s/ \[.*$//; s/(SQL|Bindings|bindings): .*$/\1: <redacted>/' \
+            | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<email>/g; s#https?://[^ ]+#<url>#g; s/[0-9]{4,}/<n>/g; s/[A-Za-z0-9_\/+=-]{24,}/<token>/g' \
+            | sed -E "s/'[^']*'/'<v>'/g; s/\"[^\"]*\"/\"<v>\"/g" \
+            | cut -c1-220
           LOGS
 
       - name: Cron diagnostics
@@ -55,7 +67,7 @@ jobs:
             echo "== $f"
             if [ -f "$f" ]; then
               stat -c 'last written %y' "$f" 2>/dev/null || true
-              tail -20 "$f"
+              tail -20 "$f" | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<email>/g; s#https?://[^ ]+#<url>#g' | cut -c1-220
             else
               echo "(missing: the cron line has not run since the bootstrap wrote it)"
             fi

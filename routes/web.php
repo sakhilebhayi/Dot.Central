@@ -9,6 +9,7 @@ use App\Http\Controllers\ControlRoomAdminController;
 use App\Http\Controllers\ControlRoomController;
 use App\Http\Controllers\ControlRoomMemberController;
 use App\Http\Controllers\ConversationController;
+use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\DispatchDecisionController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ExceptionController;
@@ -30,8 +31,10 @@ use App\Http\Middleware\EnsureCompanyEntitled;
 use App\Livewire\FleetBoard;
 use App\Livewire\Lineup;
 use App\Livewire\Overview;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Laravel\Fortify\Features;
 use Laravel\Jetstream\Jetstream;
 
@@ -41,6 +44,18 @@ Route::post('/auth/ecosystem', [EcosystemAuthController::class, 'handle'])
 // Links minted before the token moved into a POST body carried it in the URL. They are no longer honoured:
 // the visitor is sent to the normal sign-in page and the token in the URL is never read.
 Route::get('/auth/ecosystem', [EcosystemAuthController::class, 'legacy']);
+
+// Content-Security-Policy violation reports (EA-1). Public, size-capped, throttled, logs only directive and host.
+Route::post('/csp-report', CspReportController::class)
+    ->withoutMiddleware([
+        'Illuminate\Foundation\Http\Middleware\PreventRequestForgery',
+        'Illuminate\Foundation\Http\Middleware\VerifyCsrfToken',
+        'Illuminate\Foundation\Http\Middleware\ValidateCsrfToken',
+        StartSession::class,
+        ShareErrorsFromSession::class,
+    ])
+    ->middleware('throttle:60,1,csp-report')
+    ->name('csp.report');
 
 // Signed deliveries from Dot.Mines (no session; verified by HMAC, see MinesWebhookController).
 Route::post('/webhooks/mines/{connection}', MinesWebhookController::class)->whereNumber('connection')->name('webhooks.mines');

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\SecurityHeaders;
 use App\Services\Guardian\ErrorCounter;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -16,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Dot.Mines webhooks are authenticated by signature, not by session.
         $middleware->validateCsrfTokens(except: ['webhooks/mines/*']);
+        // Global, so the health checks, error pages, Livewire requests and /csp-report carry the headers too (EA-1).
+        $middleware->append(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Feeds the guardian's hourly error counter (ErrorRateCheck). The

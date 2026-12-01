@@ -9,7 +9,7 @@
             </div>
             <div style="display:flex;gap:0.5rem;">
                 @can('export-reports')@if($rows !== [])<a href="{{ route('reports.index', ['r' => $report, 'shift' => $shift?->id, 'room' => $room?->id, 'export' => 'csv']) }}" class="dot-btn dot-btn-ghost">Export CSV</a>@endif@endcan
-                <button type="button" class="dot-btn dot-btn-ghost" onclick="window.print()">Print</button>
+                <button type="button" class="dot-btn dot-btn-ghost" data-print>Print</button>
             </div>
         </div>
         <form method="GET" class="dot-panel" style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;padding:0.75rem 1rem;margin-bottom:1.25rem;">

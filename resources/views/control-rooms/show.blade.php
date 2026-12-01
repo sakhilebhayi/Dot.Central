@@ -58,7 +58,7 @@
             <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:0.875rem;padding:1.25rem;">
                 <h2 style="font-family:var(--font-display);font-size:0.95rem;font-weight:700;color:var(--text-primary);margin:0 0 1rem;">Dispatch Decisions</h2>
 
-                <form method="POST" action="{{ route('control-rooms.dispatch-decisions.store', $controlRoom) }}" onsubmit="var b=this.querySelector('button[type=submit]');setTimeout(function(){b.disabled=true;b.innerText='Logging…';},0);" style="margin-bottom:1.25rem;display:flex;flex-direction:column;gap:0.5rem;">
+                <form method="POST" action="{{ route('control-rooms.dispatch-decisions.store', $controlRoom) }}" data-busy="Logging…" style="margin-bottom:1.25rem;display:flex;flex-direction:column;gap:0.5rem;">
                     @csrf
                     <select name="workflow_type" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;">
                         @foreach($workflowTypes as $type)
@@ -76,7 +76,7 @@
                             <div style="font-size:0.78rem;color:var(--text-primary);font-weight:600;">#{{ $decision->sequence }} — {{ ucfirst($decision->workflow_type) }}</div>
                             <div style="font-size:0.75rem;color:var(--text-muted);">{{ $decision->decided_at->format('M j, H:i') }}@if($decision->summary) — {{ $decision->summary }}@endif</div>
                         </div>
-                        <form method="POST" action="{{ route('dispatch-decisions.destroy', $decision) }}" onsubmit="return confirm('Delete this decision?');">
+                        <form method="POST" action="{{ route('dispatch-decisions.destroy', $decision) }}" data-confirm="Delete this decision?">
                             @csrf @method('DELETE')
                             <button type="submit" class="dot-btn dot-btn-ghost dot-btn-sm">Delete</button>
                         </form>
@@ -91,7 +91,7 @@
                 <h2 style="font-family:var(--font-display);font-size:0.95rem;font-weight:700;color:var(--text-primary);margin:0 0 1rem;">Alerts</h2>
 
                 @can('create', [\App\Models\Alert::class, $controlRoom])
-                <form method="POST" action="{{ route('control-rooms.alerts.store', $controlRoom) }}" onsubmit="var b=this.querySelector('button[type=submit]');setTimeout(function(){b.disabled=true;b.innerText='Raising…';},0);" style="margin-bottom:1.25rem;display:flex;flex-direction:column;gap:0.5rem;">
+                <form method="POST" action="{{ route('control-rooms.alerts.store', $controlRoom) }}" data-busy="Raising…" style="margin-bottom:1.25rem;display:flex;flex-direction:column;gap:0.5rem;">
                     @csrf
                     <select name="severity" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;">
                         @foreach($severities as $severity)
@@ -117,7 +117,7 @@
                                 <button type="submit" style="background:none;border:none;color:var(--ok);cursor:pointer;font-size:0.75rem;">Clear</button>
                             </form>
                             @endunless
-                            <form method="POST" action="{{ route('alerts.destroy', $alert) }}" onsubmit="return confirm('Delete this alert?');">
+                            <form method="POST" action="{{ route('alerts.destroy', $alert) }}" data-confirm="Delete this alert?">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="dot-btn dot-btn-ghost dot-btn-sm">Delete</button>
                             </form>
@@ -132,7 +132,7 @@
             <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:0.875rem;padding:1.25rem;">
                 <h2 style="font-family:var(--font-display);font-size:0.95rem;font-weight:700;color:var(--text-primary);margin:0 0 1rem;">Operator Sessions</h2>
 
-                <form method="POST" action="{{ route('control-rooms.operator-sessions.store', $controlRoom) }}" onsubmit="var b=this.querySelector('button[type=submit]');setTimeout(function(){b.disabled=true;b.innerText='Starting…';},0);" style="margin-bottom:1.25rem;display:flex;flex-direction:column;gap:0.5rem;">
+                <form method="POST" action="{{ route('control-rooms.operator-sessions.store', $controlRoom) }}" data-busy="Starting…" style="margin-bottom:1.25rem;display:flex;flex-direction:column;gap:0.5rem;">
                     @csrf
                     <select name="user_id" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;">
                         @foreach($members as $member)
@@ -157,7 +157,7 @@
                                 <button type="submit" style="background:none;border:none;color:var(--ok);cursor:pointer;font-size:0.75rem;">End</button>
                             </form>
                             @endunless
-                            <form method="POST" action="{{ route('operator-sessions.destroy', $session) }}" onsubmit="return confirm('Delete this session?');">
+                            <form method="POST" action="{{ route('operator-sessions.destroy', $session) }}" data-confirm="Delete this session?">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="dot-btn dot-btn-ghost dot-btn-sm">Delete</button>
                             </form>
@@ -195,7 +195,7 @@
                         <div style="font-size:0.75rem;color:var(--text-muted);">{{ $member->roleOn($controlRoom->team)?->label() ?? 'No role' }}</div>
                     </div>
                     @can('manage', $controlRoom)
-                    <form method="POST" action="{{ route('control-rooms.members.destroy', [$controlRoom, $member]) }}" onsubmit="return confirm('Remove this member from the control room?');">
+                    <form method="POST" action="{{ route('control-rooms.members.destroy', [$controlRoom, $member]) }}" data-confirm="Remove this member from the control room?">
                         @csrf @method('DELETE')
                         <button type="submit" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:0.75rem;">Remove</button>
                     </form>

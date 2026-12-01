@@ -24,7 +24,7 @@
             <x-button>Save Changes</x-button>
         </form>
 
-        <form method="POST" action="{{ route('control-rooms.destroy', $controlRoom) }}" style="margin-top:2rem;" onsubmit="return confirm('Delete this control room and all its dispatch decisions, alerts, and operator sessions?');">
+        <form method="POST" action="{{ route('control-rooms.destroy', $controlRoom) }}" style="margin-top:2rem;" data-confirm="Delete this control room and all its dispatch decisions, alerts, and operator sessions?">
             @csrf
             @method('DELETE')
             <x-danger-button type="submit">Delete Control Room</x-danger-button>

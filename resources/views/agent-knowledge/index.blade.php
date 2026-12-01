@@ -34,7 +34,7 @@
                             <td style="padding:1rem 1.5rem;font-family:var(--font-display);font-weight:700;color:var(--text-primary);">{{ $doc->title }}</td>
                             <td style="padding:1rem;color:var(--text-secondary);font-size:0.8rem;">{{ $doc->original_filename ?? 'Pasted text' }}</td>
                             <td style="padding:1rem 1.5rem;text-align:right;">
-                                <form method="POST" action="{{ route('agent-knowledge.destroy', $doc) }}" style="display:inline;" onsubmit="return confirm('Delete this document? Any agents using it will lose access to it.');">
+                                <form method="POST" action="{{ route('agent-knowledge.destroy', $doc) }}" style="display:inline;" data-confirm="Delete this document? Any agents using it will lose access to it.">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" style="background:none;border:none;color:var(--bad);font-size:0.75rem;font-weight:700;cursor:pointer;">Delete</button>
