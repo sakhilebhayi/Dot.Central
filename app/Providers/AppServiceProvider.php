@@ -9,6 +9,10 @@ use App\Services\Rules\ExceptionShiftBlockers;
 use App\Services\Shifts\ShiftBlockers;
 use App\Support\EssentialCron;
 use App\Support\Role;
+use Illuminate\Foundation\Events\DiagnosingHealth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -28,6 +32,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // /up checks the things a release can break (EA-2, O-04): the database answers a query and the cache
+        // round-trips. A failure makes /up answer 500, which fails the deploy's health check.
+        Event::listen(DiagnosingHealth::class, static function (): void {
+            DB::select('select 1');
+            $key = 'dot.health.'.bin2hex(random_bytes(4));
+            Cache::put($key, 1, 10);
+            if (Cache::pull($key) !== 1) {
+                throw new \RuntimeException('Cache round-trip failed.');
+            }
+        });
+
         EssentialCron::listen();
 
         // R-50: Livewire updates from a page in the signed-in area carry that page's entitlement check with them.

@@ -8,7 +8,10 @@ use SQLite3;
 
 class BackupSqliteDatabase extends Command
 {
-    protected $signature = 'central:backup-database {--keep=14 : How many dated copies to keep}';
+    protected $signature = 'central:backup-database
+        {--keep=14 : How many copies with this label to keep}
+        {--label=daily : "daily" writes central-YYYY-MM-DD.sqlite; any other label writes central-<label>-<timestamp>.sqlite}
+        {--check : Run PRAGMA integrity_check on the copy and fail unless it answers ok}';
 
     protected $description = 'Copy the SQLite database to storage/backups with the SQLite online backup API, keeping the newest N copies.';
 
@@ -36,7 +39,18 @@ class BackupSqliteDatabase extends Command
             return self::FAILURE;
         }
 
-        $target = $directory.'/central-'.now()->format('Y-m-d').'.sqlite';
+        $label = (string) $this->option('label');
+
+        if (! preg_match('/^[a-z0-9-]{1,32}$/', $label)) {
+            $this->error('The label may only contain a-z, 0-9 and dashes.');
+
+            return self::FAILURE;
+        }
+
+        // The deploy's restore point (EA-2, O-02) is labelled "predeploy" and timestamped, so two deploys on one day
+        // keep two points and the daily copies are never overwritten or pruned by it.
+        $pattern = $label === 'daily' ? 'central-[0-9]*.sqlite' : "central-{$label}-*.sqlite";
+        $target = $directory.'/central-'.($label === 'daily' ? now()->format('Y-m-d') : $label.'-'.now()->format('Ymd-His')).'.sqlite';
 
         DB::connection('sqlite')->getPdo();
 
@@ -58,16 +72,31 @@ class BackupSqliteDatabase extends Command
             return self::FAILURE;
         }
 
-        $this->prune($directory, max(1, (int) $this->option('keep')));
+        if ($this->option('check')) {
+            // PDO, not SQLite3: the check must work on the copy() fallback path too.
+            $check = new \PDO('sqlite:'.$target);
+            $result = (string) $check->query('PRAGMA integrity_check')->fetchColumn();
+            $check = null;
+
+            if ($result !== 'ok') {
+                $this->error("Integrity check of {$target} failed: {$result}");
+
+                return self::FAILURE;
+            }
+
+            $this->info('Integrity check: ok');
+        }
+
+        $this->prune($directory, $pattern, max(1, (int) $this->option('keep')));
 
         $this->info('Backup written to '.$target);
 
         return self::SUCCESS;
     }
 
-    private function prune(string $directory, int $keep): void
+    private function prune(string $directory, string $pattern, int $keep): void
     {
-        $files = glob($directory.'/central-*.sqlite') ?: [];
+        $files = glob($directory.'/'.$pattern) ?: [];
         rsort($files);
 
         foreach (array_slice($files, $keep) as $old) {
