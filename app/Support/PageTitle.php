@@ -42,7 +42,11 @@ class PageTitle
         'agents.chat' => 'Agent chat',
         'agent-knowledge.index' => 'Agent knowledge',
         'search' => 'Search',
-        'cookies' => 'Cookies',
+        'cookies' => 'Cookie Policy',
+        'policy.show' => 'Privacy Policy',
+        'terms.show' => 'Terms of Service',
+        'login' => 'Sign in',
+        'password.request' => 'Reset your password',
         'profile.show' => 'Profile',
     ];
 

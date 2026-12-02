@@ -65,6 +65,11 @@ for (const variant of variants) {
     const page = await context.newPage();
     await page.addInitScript((theme) => { try { localStorage.setItem('dot-central-theme', theme); } catch {} }, variant.theme);
 
+    // The public pages first (no h1 or main landmark was found on these once).
+    for (const path of ['/privacy-policy', '/terms-of-service', '/cookies']) {
+        await check(page, variant, path);
+    }
+
     await page.goto(`${base}/login`);
     await page.fill('input[name=email]', email);
     await page.fill('input[name=password]', password);

@@ -6,6 +6,7 @@ use App\Models\Alert;
 use App\Models\ControlRoom;
 use App\Models\Team;
 use App\Models\User;
+use App\Notifications\AlertAssignedNotification;
 use App\Services\AlertNotifier;
 use App\Services\AlertWorkflow;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +20,9 @@ use Illuminate\View\View;
  */
 class AlertController extends Controller
 {
+    /** Minutes before the same alert can be escalated (and mailed) again. */
+    public const ESCALATION_COOLDOWN_MINUTES = 10;
+
     public function __construct(private readonly AlertWorkflow $workflow) {}
 
     public function index(Request $request): View
@@ -76,9 +80,17 @@ class AlertController extends Controller
     public function assign(Request $request, Alert $alert): RedirectResponse
     {
         $this->authorize('assign', $alert);
-        $teamUserIds = $alert->controlRoom->team->allUsers()->pluck('id')->all();
-        $validated = $request->validate(['assigned_to' => ['required', 'integer', Rule::in($teamUserIds)], 'note' => ['nullable', 'string', 'max:1000']]);
-        $this->workflow->assign($alert, $request->user(), User::findOrFail($validated['assigned_to']), $validated['note'] ?? null);
+        // EA-8 (F-7): only a person who can see the room can be given its alert.
+        $room = $alert->controlRoom;
+        $assignableIds = $room->team->allUsers()->filter(fn (User $u) => $room->isAccessibleBy($u))->pluck('id')->all();
+        $validated = $request->validate(['assigned_to' => ['required', 'integer', Rule::in($assignableIds)], 'note' => ['nullable', 'string', 'max:1000']]);
+        $assignee = User::findOrFail($validated['assigned_to']);
+        $this->workflow->assign($alert, $request->user(), $assignee, $validated['note'] ?? null);
+
+        // EA-8 (E-2): the person it was given to is told (not when they gave it to themselves).
+        if ($assignee->id !== $request->user()->id) {
+            $assignee->notify(new AlertAssignedNotification($alert->fresh() ?? $alert, $request->user()->name));
+        }
 
         return back()->with('status', 'Assigned.');
     }
@@ -87,6 +99,13 @@ class AlertController extends Controller
     {
         $this->authorize('escalate', $alert);
         $validated = $request->validate(['note' => ['required', 'string', 'max:1000']]);
+
+        // EA-8 (E-1): an alert escalated a moment ago is not escalated and mailed again by a second click (four clicks used to send four
+        // notices and four emails to everyone eligible).
+        if ($alert->escalated_at !== null && $alert->escalated_at->gt(now()->subMinutes(self::ESCALATION_COOLDOWN_MINUTES))) {
+            return back()->with('warning', 'This alert was escalated '.$alert->escalated_at->diffForHumans().'. Everyone eligible has been told.');
+        }
+
         $this->workflow->escalate($alert, $request->user(), $validated['note']);
         app(AlertNotifier::class)->escalated($alert->fresh() ?? $alert, $request->user());
 

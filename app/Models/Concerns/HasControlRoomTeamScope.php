@@ -34,6 +34,9 @@ trait HasControlRoomTeamScope
                 $builder->whereHas('controlRoom', function (Builder $q) use ($teamId): void {
                     $q->where('team_id', $teamId);
                 });
+            } elseif (Auth::check()) {
+                // EA-8 (S-1): signed in with no current team: nothing, not everything.
+                $builder->whereRaw('1 = 0');
             }
         });
     }
