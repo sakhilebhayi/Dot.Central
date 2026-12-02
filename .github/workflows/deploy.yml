@@ -20,6 +20,9 @@ concurrency:
   group: central-production-deploy
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Deploy main to central.infodot.co.za

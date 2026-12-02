@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# EA-6 (O-05): jobs get read-only repository access unless one asks for more.
+permissions:
+  contents: read
+
 jobs:
   tests:
     name: Test suite
@@ -75,9 +79,8 @@ jobs:
   composer-audit:
     name: Composer dependency audit
     runs-on: ubuntu-latest
-    # Reports advisories, never blocks: a dependency upgrade is a separate
-    # decision, not something an unrelated PR should be forced into.
-    continue-on-error: true
+    # EA-6 (O-05): a known advisory fails the run. The lock file is clean today; a future advisory is a reason to look, and Dependabot
+    # opens the upgrade.
     steps:
       - uses: actions/checkout@v4
       - name: Setup PHP
@@ -93,7 +96,6 @@ jobs:
   npm-audit:
     name: npm dependency audit
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
