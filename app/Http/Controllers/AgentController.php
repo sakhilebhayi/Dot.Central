@@ -7,9 +7,11 @@ use App\Models\AgentSkill;
 use App\Models\AgentUsageLog;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -49,6 +51,8 @@ class AgentController extends Controller
 
     public function create(): View
     {
+        $this->authorize('create', Agent::class);
+
         $skills = AgentSkill::orderBy('name')->get();
         $knowledge = auth()->user()->currentTeam
             ? auth()->user()->currentTeam->agentKnowledge()->latest()->get()
@@ -59,15 +63,17 @@ class AgentController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorize('create', Agent::class);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
             'system_prompt' => ['required', 'string'],
-            'model' => ['nullable', 'string', 'max:255'],
+            'model' => ['nullable', 'string', Rule::in(self::models())],
             'skills' => ['nullable', 'array'],
             'skills.*' => ['integer', 'exists:agent_skills,id'],
             'knowledge' => ['nullable', 'array'],
-            'knowledge.*' => ['integer', 'exists:agent_knowledge,id'],
+            'knowledge.*' => ['integer', Rule::exists('agent_knowledge', 'id')->where('team_id', self::teamId($request))],
         ]);
 
         abort_unless($request->user()->currentTeam, 403, 'You need a team before creating an agent.');
@@ -77,7 +83,7 @@ class AgentController extends Controller
             'slug' => Str::slug($validated['name']).'-'.Str::random(6),
             'description' => $validated['description'] ?? null,
             'system_prompt' => $validated['system_prompt'],
-            'model' => $validated['model'] ?? 'claude-sonnet-4-6',
+            'model' => $validated['model'] ?? config('services.anthropic.model'),
         ]);
 
         $agent->skills()->sync($validated['skills'] ?? []);
@@ -88,6 +94,8 @@ class AgentController extends Controller
 
     public function show(Request $request, Agent $agent): View
     {
+        $this->authorize('view', $agent);
+
         $agent->load('skills');
         $conversations = $agent->conversations()->where('user_id', $request->user()->id)->latest()->get();
 
@@ -96,6 +104,8 @@ class AgentController extends Controller
 
     public function edit(Agent $agent): View
     {
+        $this->authorize('update', $agent);
+
         $agent->load('skills', 'knowledge');
         $skills = AgentSkill::orderBy('name')->get();
         $knowledge = auth()->user()->currentTeam
@@ -107,23 +117,25 @@ class AgentController extends Controller
 
     public function update(Request $request, Agent $agent): RedirectResponse
     {
+        $this->authorize('update', $agent);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
             'system_prompt' => ['required', 'string'],
-            'model' => ['nullable', 'string', 'max:255'],
+            'model' => ['nullable', 'string', Rule::in(self::models())],
             'is_active' => ['sometimes', 'boolean'],
             'skills' => ['nullable', 'array'],
             'skills.*' => ['integer', 'exists:agent_skills,id'],
             'knowledge' => ['nullable', 'array'],
-            'knowledge.*' => ['integer', 'exists:agent_knowledge,id'],
+            'knowledge.*' => ['integer', Rule::exists('agent_knowledge', 'id')->where('team_id', self::teamId($request))],
         ]);
 
         $agent->update([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
             'system_prompt' => $validated['system_prompt'],
-            'model' => $validated['model'] ?? 'claude-sonnet-4-6',
+            'model' => $validated['model'] ?? config('services.anthropic.model'),
             'is_active' => $request->boolean('is_active'),
         ]);
 
@@ -131,5 +143,25 @@ class AgentController extends Controller
         $agent->knowledge()->sync($validated['knowledge'] ?? []);
 
         return redirect()->route('agents.show', $agent);
+    }
+
+    /**
+     * Models an agent may run on (EA-3): the configured default plus the allow-list, never a free-text id.
+     *
+     * @return list<string>
+     */
+    public static function models(): array
+    {
+        return array_values(array_unique(array_filter([
+            (string) config('services.anthropic.model'),
+            ...(array) config('services.anthropic.models', []),
+        ])));
+    }
+
+    private static function teamId(Request $request): int
+    {
+        $team = $request->user()?->currentTeam;
+
+        return $team instanceof Team ? (int) $team->id : 0;
     }
 }

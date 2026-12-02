@@ -27,6 +27,11 @@
         <form method="POST" action="{{ route('control-rooms.destroy', $controlRoom) }}" style="margin-top:2rem;" data-confirm="Delete this control room and all its dispatch decisions, alerts, and operator sessions?">
             @csrf
             @method('DELETE')
+            <div style="margin-bottom:0.75rem;">
+                <x-label for="confirm_name" value="Type {{ $controlRoom->name }} to confirm" />
+                <x-input id="confirm_name" name="confirm_name" type="text" autocomplete="off" required style="margin-top:0.25rem;display:block;width:100%;" />
+                <x-input-error for="confirm_name" style="margin-top:0.25rem;" />
+            </div>
             <x-danger-button type="submit">Delete Control Room</x-danger-button>
         </form>
     </div>

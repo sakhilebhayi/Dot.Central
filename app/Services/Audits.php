@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AuditEntry;
 use App\Models\ControlRoom;
+use App\Models\Team;
 use App\Models\User;
 use App\Services\Memory\MemoryRecorder;
 use Illuminate\Database\Eloquent\Model;
@@ -33,10 +34,13 @@ class Audits
         ?int $shiftId = null,
         array $redact = [],
         ?string $entityType = null,
+        ?Team $team = null,
     ): AuditEntry {
         $actor ??= Auth::user();
         $controlRoom ??= $this->controlRoomOf($subject);
-        $team = $controlRoom?->team ?? $actor?->currentTeam;
+        $team ??= $controlRoom?->team
+            ?? ($subject !== null && ! $subject instanceof User && method_exists($subject, 'team') && ($owner = $subject->getAttribute('team')) instanceof Team ? $owner : null)
+            ?? $actor?->currentTeam;
 
         foreach ($redact as $attribute) {
             if (array_key_exists($attribute, $changes)) {

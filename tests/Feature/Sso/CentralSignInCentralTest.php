@@ -280,9 +280,10 @@ class CentralSignInCentralTest extends TestCase
 
         $this->get('/up')->assertOk();
         $this->get('/auth/ecosystem')->assertRedirect('/login');
-        // Each door answers with its own reply, never a redirect to the sign-in (an unknown connection is the receiver's own 404).
-        $this->postJson('/webhooks/mines/1', [])->assertStatus(404)->assertJsonPath('message', 'Unknown connection.');
-        $this->post('/webhooks/mines/1', [])->assertStatus(404);
+        // Each door answers with its own reply, never a redirect to the sign-in (an unknown connection is the receiver's own
+        // uniform 401 since EA-3, the same answer as a bad signature).
+        $this->postJson('/webhooks/mines/1', [])->assertStatus(401)->assertJsonPath('message', 'Not accepted.');
+        $this->post('/webhooks/mines/1', [])->assertStatus(401);
         $this->assertNotSame(303, $this->get('/guardian/health')->getStatusCode());
         $this->assertNotSame(302, $this->get('/guardian/health')->getStatusCode());
     }

@@ -10,6 +10,7 @@ use App\Services\RoomProvisioner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -124,6 +125,13 @@ class ControlRoomController extends Controller
     public function destroy(Request $request, ControlRoom $controlRoom): RedirectResponse
     {
         $this->authorize('delete', $controlRoom);
+
+        // EA-3 (S-05): deleting a room removes its shifts, line-ups, alerts and sessions with it. It needs the room's
+        // name typed exactly, so a stray click or a forged form cannot do it.
+        $request->validate(['confirm_name' => ['required', 'string', Rule::in([$controlRoom->name])]], [
+            'confirm_name.in' => 'Type the control room\'s name exactly to delete it.',
+            'confirm_name.required' => 'Type the control room\'s name to delete it.',
+        ]);
 
         $controlRoom->delete();
 

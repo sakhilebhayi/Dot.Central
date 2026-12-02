@@ -38,7 +38,8 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Laravel\Fortify\Features;
 use Laravel\Jetstream\Jetstream;
 
-Route::post('/auth/ecosystem', [EcosystemAuthController::class, 'handle'])
+// EA-3 (S-11): each hit calls InfoDot's redeem endpoint, so it is throttled per address.
+Route::post('/auth/ecosystem', [EcosystemAuthController::class, 'handle'])->middleware('throttle:20,1')
     ->withoutMiddleware(['Illuminate\Foundation\Http\Middleware\PreventRequestForgery', 'Illuminate\Foundation\Http\Middleware\VerifyCsrfToken', 'Illuminate\Foundation\Http\Middleware\ValidateCsrfToken'])->name('ecosystem.auth');
 
 // Links minted before the token moved into a POST body carried it in the URL. They are no longer honoured:
@@ -58,7 +59,8 @@ Route::post('/csp-report', CspReportController::class)
     ->name('csp.report');
 
 // Signed deliveries from Dot.Mines (no session; verified by HMAC, see MinesWebhookController).
-Route::post('/webhooks/mines/{connection}', MinesWebhookController::class)->whereNumber('connection')->name('webhooks.mines');
+Route::post('/webhooks/mines/{connection}', MinesWebhookController::class)->whereNumber('connection')
+    ->middleware('throttle:300,1')->name('webhooks.mines');
 // Guardian observability report for Dot.Brain (dot-guardian/v1): operational
 // internals, so bearer-authenticated with a dedicated token (503 when none is
 // configured) rather than public like /up and /up/scheduler.
@@ -112,10 +114,10 @@ Route::middleware([
     Route::post('/shifts/{shift}/rerun', [ExceptionController::class, 'rerun'])->name('shifts.rerun');
 
     Route::get('/health', [IntegrationHealthController::class, 'index'])->name('health.index');
-    Route::post('/health/connections/{connection}/sync', [IntegrationHealthController::class, 'sync'])->name('health.sync');
-    Route::post('/health/connections/{connection}/test', [IntegrationHealthController::class, 'test'])->name('health.test');
+    Route::post('/health/connections/{connection}/sync', [IntegrationHealthController::class, 'sync'])->middleware('throttle:6,1')->name('health.sync');
+    Route::post('/health/connections/{connection}/test', [IntegrationHealthController::class, 'test'])->middleware('throttle:6,1')->name('health.test');
     Route::post('/health/memory', [MemoryConnectionController::class, 'update'])->name('health.memory.update');
-    Route::post('/health/memory/test', [MemoryConnectionController::class, 'test'])->name('health.memory.test');
+    Route::post('/health/memory/test', [MemoryConnectionController::class, 'test'])->middleware('throttle:6,1')->name('health.memory.test');
 
     Route::get('control-rooms/{controlRoom}/shifts', [ShiftController::class, 'index'])->name('control-rooms.shifts.index');
     Route::get('control-rooms/{controlRoom}/shifts/start', [ShiftController::class, 'start'])->name('control-rooms.shifts.start');

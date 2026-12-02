@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\Ecosystem\ApplyInfoDotMembership;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\InfoDot\EntitlementClient;
@@ -46,7 +47,7 @@ class EnsureCompanyEntitled
     /** The reason in the JSON body when InfoDot has switched Dot.Central off (R-61). */
     public const UNAVAILABLE = 'platform_unavailable';
 
-    public function __construct(private readonly EntitlementClient $entitlements) {}
+    public function __construct(private readonly EntitlementClient $entitlements, private readonly ApplyInfoDotMembership $membership) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -88,6 +89,16 @@ class EnsureCompanyEntitled
         }
 
         if ($answer === null || $answer['entitled'] === true) {
+            // EA-3 (S-01): the company holds Central; the person must still be in it. A clear "not a member" from
+            // InfoDot removes their membership here and refuses; anything unclear changes nothing.
+            if (($this->membership)($user, $team) !== ApplyInfoDotMembership::KEPT) {
+                return $this->refuse($request, fn () => EntitlementRefusal::response(
+                    'not_a_member',
+                    $team->name,
+                    $user->allTeams()->reject(fn ($other) => $other->id === $team->id),
+                ));
+            }
+
             return $next($request);
         }
 

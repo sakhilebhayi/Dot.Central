@@ -59,7 +59,11 @@ class AlertController extends Controller
 
         $alert = $controlRoom->alerts()->create($validated + ['source' => 'manual']);
 
-        $recipients = $controlRoom->team->allUsers()->reject(fn ($user) => $user->id === $request->user()->id);
+        // EA-3 (S-12): only people who can see this room hear about its alerts (assigned members, managers and
+        // administrators), never the whole team.
+        $recipients = $controlRoom->team->allUsers()
+            ->reject(fn ($user) => $user->id === $request->user()->id)
+            ->filter(fn ($user) => $controlRoom->isAccessibleBy($user));
         Notification::send($recipients, new AlertRaisedNotification($alert));
 
         return back()->with('status', 'Alert raised.');

@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Middleware\SecurityHeaders;
+use App\Listeners\AuditAccessChanges;
 use App\Services\Guardian\ErrorCounter;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -25,6 +27,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // counter swallows its own failures, so this cannot break reporting.
         $exceptions->report(function (Throwable $e): void {
             app(ErrorCounter::class)->record($e);
+        });
+        // EA-3 (S-08): a signed-in person refused (403) leaves an audit row; rendering carries on as normal.
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if ($e->getStatusCode() === 403) {
+                app(AuditAccessChanges::class)->denied($request);
+            }
+
+            return null;
         });
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),

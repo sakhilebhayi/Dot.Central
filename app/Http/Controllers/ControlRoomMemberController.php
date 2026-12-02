@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ControlRoom;
 use App\Models\User;
+use App\Services\Audits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,7 +14,7 @@ use Illuminate\Validation\Rule;
  */
 class ControlRoomMemberController extends Controller
 {
-    public function store(Request $request, ControlRoom $controlRoom): RedirectResponse
+    public function store(Request $request, ControlRoom $controlRoom, Audits $audits): RedirectResponse
     {
         $this->authorize('manage', $controlRoom);
 
@@ -23,16 +24,23 @@ class ControlRoomMemberController extends Controller
             'user_id' => ['required', 'integer', Rule::in($teamUserIds)],
         ]);
 
-        $controlRoom->users()->syncWithoutDetaching([$validated['user_id']]);
+        $added = $controlRoom->users()->syncWithoutDetaching([$validated['user_id']])['attached'];
+
+        // EA-3 (S-08): who may see a room is an access change, audited like one.
+        if ($added !== []) {
+            $audits->record('created', $controlRoom, ['member' => ['old' => null, 'new' => (int) $validated['user_id']]], entityType: 'control_room_member');
+        }
 
         return redirect()->route('control-rooms.show', $controlRoom);
     }
 
-    public function destroy(Request $request, ControlRoom $controlRoom, User $user): RedirectResponse
+    public function destroy(Request $request, ControlRoom $controlRoom, User $user, Audits $audits): RedirectResponse
     {
         $this->authorize('manage', $controlRoom);
 
-        $controlRoom->users()->detach($user->id);
+        if ($controlRoom->users()->detach($user->id) > 0) {
+            $audits->record('deleted', $controlRoom, ['member' => ['old' => $user->id, 'new' => null]], entityType: 'control_room_member');
+        }
 
         return redirect()->route('control-rooms.show', $controlRoom);
     }

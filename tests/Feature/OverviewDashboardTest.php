@@ -266,9 +266,13 @@ class OverviewDashboardTest extends TestCase
         $this->assertStringContainsString('Kopano Mining', $html);
         $this->assertStringContainsString('Agent Hub Dashboard', $html);
         $this->assertStringContainsString('Your conversations', $html);
-        $this->assertSame(1, substr_count($html, 'data-primary-action='));
-        $this->assertStringContainsString(route('agents.create'), $html);
+        // EA-3 (S-07): only an administrator shapes agents, so only an administrator is offered "New agent".
+        $this->assertSame(0, substr_count($html, 'data-primary-action='));
+        $this->assertStringNotContainsString(route('agents.create'), $html);
         $this->assertStringContainsString(route('agents.index'), $html);
+        $admin = (string) $this->actingAs($this->member('administrator', 'Ada Admin'))->get(route('agents.hub'))->getContent();
+        $this->assertSame(1, substr_count($admin, 'data-primary-action='));
+        $this->assertStringContainsString(route('agents.create'), $admin);
         $this->assertStringNotContainsString('border-radius:0.875rem', $html, 'the rounded KPI cards are gone');
     }
 }

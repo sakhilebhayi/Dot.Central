@@ -38,6 +38,8 @@ return [
     'anthropic' => [
         'api_key' => env('ANTHROPIC_API_KEY', ''),
         'model' => env('ANTHROPIC_MODEL', 'claude-sonnet-4-6'),
+        // Models an agent may be set to (EA-3, S-07); the default above is always allowed.
+        'models' => array_values(array_filter(array_map('trim', explode(',', (string) env('ANTHROPIC_MODELS', 'claude-sonnet-5-5,claude-opus-5-5,claude-haiku-5-5,claude-sonnet-4-6'))))),
     ],
 
 ];
