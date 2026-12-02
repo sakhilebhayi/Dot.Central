@@ -473,6 +473,8 @@ final class MinesSynchroniser
             ->where('source', 'dot_mines')
             ->whereNull('cleared_at')
             ->whereNotIn('external_id', $activeIds)
+            // EA-8 (F-2): predicted-maintenance alerts come from a webhook, never from the active list, so absence from the list says nothing.
+            ->where('external_id', 'not like', 'maintenance:%')
             ->get();
         foreach ($cleared as $alert) {
             $alert->forceFill(['cleared_at' => now()])->save();
@@ -515,7 +517,11 @@ final class MinesSynchroniser
             'triggered_at' => $alert->exists ? $alert->triggered_at : (isset($resource['triggered_at']) ? Carbon::parse($resource['triggered_at']) : now()),
             // Dot.Mines publishes the provider's own time since I-07; before that, ingest time was the best available.
             'source_triggered_at' => isset($resource['source_triggered_at']) ? Carbon::parse($resource['source_triggered_at']) : (isset($resource['triggered_at']) ? Carbon::parse($resource['triggered_at']) : null),
-            'cleared_at' => ($resource['status'] ?? null) === 'resolved' ? ($resolvedAt ?? now()) : null,
+            // EA-8 (F-1): an alert a person resolved here (resolved_by is set) stays resolved while Dot.Mines still lists it as active;
+            // it used to reopen at the next sync with no event and no notice.
+            'cleared_at' => ($resource['status'] ?? null) === 'resolved'
+                ? ($resolvedAt ?? now())
+                : ($alert->exists && $alert->cleared_at !== null && $alert->resolved_by !== null ? $alert->cleared_at : null),
         ]);
 
         $alert->save();

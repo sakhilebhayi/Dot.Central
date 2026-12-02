@@ -21,6 +21,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class ShiftService
 {
+    /** How many days from today (the room's calendar) a shift may be started for. */
+    public const MAX_DAYS_FROM_TODAY = 3;
+
     public function __construct(
         private readonly ShiftDerivation $derivation,
         private readonly ShiftBlockers $blockers,
@@ -92,6 +95,14 @@ final class ShiftService
 
         if (($current = $this->current($room)) !== null) {
             throw ValidationException::withMessages(['shift' => $current->label().' is still '.$current->status.'. Close it under End Shift before starting the next one.']);
+        }
+
+        // EA-8 (F-4): a shift is for today or a day either side of it (the room's own calendar). A date years away used to open,
+        // and derailed the sequence the line-up copies from.
+        $today = now($room->timezone())->startOfDay();
+        $asked = Carbon::parse($date, $room->timezone())->startOfDay();
+        if (abs((int) $today->diffInDays($asked, false)) > self::MAX_DAYS_FROM_TODAY) {
+            throw ValidationException::withMessages(['shift_date' => 'A shift can be started for today or the days either side of it, not for '.$asked->toDateString().'.']);
         }
 
         $existing = Shift::withoutGlobalScopes()->where('control_room_id', $room->id)->where('shift_type_id', $type->id)->whereDate('shift_date', $date)->first();

@@ -6,6 +6,7 @@ use App\Models\Agent;
 use App\Models\Conversation;
 use App\Services\AgentChatService;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
@@ -35,6 +36,8 @@ class AgentChat extends Component
     public function mount(Agent $agent, Conversation $conversation): void
     {
         abort_unless($conversation->agent_id === $agent->id, 404);
+        Gate::authorize('view', $agent); // EA-8 (S-1)
+        abort_unless($agent->is_active, 404);
 
         $this->agent = $agent;
         $this->conversation = $conversation;
@@ -61,6 +64,10 @@ class AgentChat extends Component
 
     public function send(): void
     {
+        // EA-8 (S-1): checked again on every message, not only when the page opened (the person may have been offboarded since).
+        Gate::authorize('view', $this->agent);
+        abort_unless($this->agent->fresh()?->is_active, 404);
+
         $this->validate();
 
         // EA-3 (S-07): every message spends the organisation's AI key. 20 a minute per person is far above a person

@@ -2,7 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Models\Alert;
 use App\Models\ControlRoom;
+use App\Models\Equipment;
 use App\Models\Operator;
 use App\Models\Team;
 use App\Models\User;
@@ -55,6 +57,15 @@ class LocalPilotSeeder extends Seeder
 
         foreach ([['E-100', 'Operator', 'One'], ['E-101', 'Operator', 'Two']] as [$number, $first, $last]) {
             Operator::withoutGlobalScopes()->firstOrCreate(['control_room_id' => $room->id, 'employee_number' => $number], ['first_name' => $first, 'last_name' => $last, 'is_active' => true]);
+        }
+
+        // EA-8 (C-5): a few machines and an alert, so the accessibility sweep sees filled pages (status badges, tables), not only empty ones.
+        foreach ([['HT-01', 'haul', 'active'], ['HT-02', 'haul', 'offline'], ['HT-03', 'haul', 'maintenance'], ['EX-01', 'loader', 'active'], ['EX-02', 'loader', 'active'], ['DZ-01', 'support', 'active']] as [$name, $class, $status]) {
+            Equipment::withoutGlobalScopes()->firstOrCreate(['control_room_id' => $room->id, 'name' => $name], Equipment::factory()->raw(['control_room_id' => $room->id, 'name' => $name, 'role_class' => $class, 'mines_status' => $status]));
+        }
+        if (! Alert::withoutGlobalScopes()->where('control_room_id', $room->id)->exists()) {
+            Alert::factory()->for($room)->create(['severity' => 'warning', 'title' => 'Pilot sample alert']);
+            Alert::factory()->for($room)->create(['severity' => 'critical', 'title' => 'Pilot sample critical alert']);
         }
 
         $this->command?->info('Pilot ready: '.self::ADMIN.' (administrator), '.self::SUPERVISOR.' (supervisor), '.self::OPERATOR.' (operator) — factory default password. Mint a Dot.Mines token and attach it under Control Rooms → Pilot Control Room → Configure connection.');

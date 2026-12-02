@@ -18,6 +18,10 @@ class ConversationController extends Controller
 {
     public function store(Request $request, Agent $agent): RedirectResponse
     {
+        // EA-8 (S-1): the agent must be one this person may use (their current team's), and be switched on.
+        $this->authorize('view', $agent);
+        abort_unless($agent->is_active, 404);
+
         $conversation = $agent->conversations()->create([
             'user_id' => $request->user()->id,
             'title' => 'Chat with '.$agent->name.' — '.now()->format('M j, H:i'),
@@ -28,6 +32,7 @@ class ConversationController extends Controller
 
     public function show(Agent $agent, Conversation $conversation): View
     {
+        $this->authorize('view', $agent);
         abort_unless($conversation->agent_id === $agent->id, 404);
 
         return view('agents.chat', compact('agent', 'conversation'));

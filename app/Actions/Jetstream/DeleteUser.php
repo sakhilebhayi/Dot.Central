@@ -30,6 +30,9 @@ class DeleteUser implements DeletesUsers
         }
 
         DB::transaction(function () use ($user) {
+            // EA-8 (S-3): the IP addresses on this person's audit lines go with them (the line itself stays with the company).
+            DB::table('audit_log')->where('user_id', $user->id)->update(['ip' => null]);
+
             $this->deleteTeams($user);
             $user->deleteProfilePhoto();
             $user->tokens->each->delete();

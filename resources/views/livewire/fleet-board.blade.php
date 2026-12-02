@@ -46,7 +46,7 @@
                 @foreach($rows as $row)
                     @php($e = $row['equipment'])
                     @php($tone = $row['state']->tone())
-                    <a href="{{ route('control-rooms.equipment.show', [$controlRoom, $e]) }}" style="display:block;background:var(--panel);padding:0.8rem 0.9rem;text-decoration:none;color:inherit;{{ $row['freshness'] !== 'fresh' ? 'opacity:.78;' : '' }}{{ ! $row['available'] ? 'box-shadow:inset 3px 0 0 var(--bad);' : '' }}">
+                    <a href="{{ route('control-rooms.equipment.show', [$controlRoom, $e]) }}" style="display:block;background:var(--panel);padding:0.8rem 0.9rem;text-decoration:none;color:inherit;{{-- EA-8 (A-3): stale or missing telemetry is shown by a grey edge, not by fading the card (the fade took its text under 4.5:1) --}}{{ ! $row['available'] ? 'box-shadow:inset 3px 0 0 var(--bad);' : ($row['freshness'] !== 'fresh' ? 'box-shadow:inset 3px 0 0 var(--text-faint);' : '') }}">
                         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem;">
                             <span class="dot-ledger__key" style="font-weight:600;">{{ $e->name }}</span>
                             <span class="dot-badge dot-badge--{{ $tone === 'neutral' ? 'info' : $tone }}">{{ $row['state']->label() }}</span>

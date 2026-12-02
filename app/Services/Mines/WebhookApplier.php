@@ -80,6 +80,7 @@ final class WebhookApplier
         }
 
         $equipment = $this->synchroniser->applyResource($connection, $machine);
+        $previousStatus = $equipment->mines_status;
         $equipment->mines_status = 'offline';
 
         if (isset($data['last_seen_at'])) {
@@ -87,6 +88,9 @@ final class WebhookApplier
         }
 
         $equipment->save();
+
+        // EA-8 (F-3): the transition is recorded, as the sync records it, so downtime derivation has the moment the stoppage began.
+        $equipment->recordTransition('mines_status', $previousStatus, 'offline', $equipment->last_seen_at ?? now(), 'webhook');
 
         return 'applied';
     }

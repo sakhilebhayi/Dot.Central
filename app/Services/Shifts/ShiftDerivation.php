@@ -64,7 +64,10 @@ final class ShiftDerivation
 
             $production = ProductionRecord::withoutGlobalScopes()
                 ->where('equipment_id', $unit->id)
-                ->whereDate('record_date', $shift->shift_date)
+                // EA-8 (P-1): a plain range on the column (the date is stored with or without a time), so the (equipment_id, record_date) index
+                // answers it; whereDate() wrapped the column in a function and scanned the whole table for every machine.
+                ->where('record_date', '>=', $shift->shift_date->toDateString())
+                ->where('record_date', '<', $shift->shift_date->copy()->addDay()->toDateString())
                 ->where(fn ($q) => $q->where('shift', $shiftCode)->orWhere('shift', 'continuous')->orWhereNull('shift'))
                 ->get();
 

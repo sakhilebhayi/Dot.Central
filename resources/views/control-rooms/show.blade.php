@@ -66,7 +66,7 @@
                         @endforeach
                     </select>
                     <input type="datetime-local" name="decided_at" aria-label="Decided at" required value="{{ now()->format('Y-m-d\TH:i') }}" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
-                    <input type="text" name="summary" placeholder="Summary (optional)" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
+                    <input type="text" name="summary" aria-label="Summary (optional)" placeholder="Summary (optional)" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
                     <button type="submit" class="dot-btn dot-btn-primary">Log Decision</button>
                 </form>
 
@@ -78,7 +78,7 @@
                         </div>
                         <form method="POST" action="{{ route('dispatch-decisions.destroy', $decision) }}" data-confirm="Delete this decision?">
                             @csrf @method('DELETE')
-                            <button type="submit" class="dot-btn dot-btn-ghost dot-btn-sm">Delete</button>
+                            <button type="submit" class="dot-btn dot-btn-ghost dot-btn-sm" aria-label="Delete decision #{{ $decision->sequence }}">Delete</button>
                         </form>
                     </div>
                 @empty
@@ -114,12 +114,12 @@
                             @unless($alert->cleared_at)
                             <form method="POST" action="{{ route('alerts.update', $alert) }}">
                                 @csrf @method('PATCH')
-                                <button type="submit" style="background:none;border:none;color:var(--ok);cursor:pointer;font-size:0.75rem;">Clear</button>
+                                <button type="submit" aria-label="Clear alert: {{ $alert->title }}" style="background:none;border:none;color:var(--ok);cursor:pointer;font-size:0.75rem;min-height:24px;min-width:24px;">Clear</button>
                             </form>
                             @endunless
                             <form method="POST" action="{{ route('alerts.destroy', $alert) }}" data-confirm="Delete this alert?">
                                 @csrf @method('DELETE')
-                                <button type="submit" class="dot-btn dot-btn-ghost dot-btn-sm">Delete</button>
+                                <button type="submit" class="dot-btn dot-btn-ghost dot-btn-sm" aria-label="Delete alert: {{ $alert->title }}">Delete</button>
                             </form>
                         </div>
                     </div>
@@ -139,7 +139,7 @@
                             <option value="{{ $member->id }}">{{ $member->name }}</option>
                         @endforeach
                     </select>
-                    <input type="text" name="shift_label" placeholder="Shift label (e.g. day)" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
+                    <input type="text" name="shift_label" aria-label="Shift label" placeholder="Shift label (e.g. day)" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
                     <input type="datetime-local" name="started_at" aria-label="Session started at" required value="{{ now()->format('Y-m-d\TH:i') }}" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
                     <button type="submit" class="dot-btn dot-btn-primary">Start Session</button>
                 </form>
@@ -154,12 +154,12 @@
                             @unless($session->ended_at)
                             <form method="POST" action="{{ route('operator-sessions.update', $session) }}">
                                 @csrf @method('PATCH')
-                                <button type="submit" style="background:none;border:none;color:var(--ok);cursor:pointer;font-size:0.75rem;">End</button>
+                                <button type="submit" aria-label="End operator session" style="background:none;border:none;color:var(--ok);cursor:pointer;font-size:0.75rem;min-height:24px;min-width:24px;">End</button>
                             </form>
                             @endunless
                             <form method="POST" action="{{ route('operator-sessions.destroy', $session) }}" data-confirm="Delete this session?">
                                 @csrf @method('DELETE')
-                                <button type="submit" class="dot-btn dot-btn-ghost dot-btn-sm">Delete</button>
+                                <button type="submit" class="dot-btn dot-btn-ghost dot-btn-sm" aria-label="Delete operator session">Delete</button>
                             </form>
                         </div>
                     </div>

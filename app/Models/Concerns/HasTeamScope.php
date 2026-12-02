@@ -34,6 +34,10 @@ trait HasTeamScope
 
             if ($team instanceof Team) {
                 $builder->where($builder->getModel()->getTable().'.team_id', $team->id);
+            } elseif ($user instanceof User) {
+                // EA-8 (S-1): a signed-in person with no current team (offboarding sets this) sees nothing, instead of everything.
+                // Console and queue work has no signed-in user and is unaffected.
+                $builder->whereRaw('1 = 0');
             }
         });
     }

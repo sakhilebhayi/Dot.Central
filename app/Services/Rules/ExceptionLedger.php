@@ -36,7 +36,15 @@ final class ExceptionLedger
             }
 
             if (in_array($existing->status, ['OPEN', 'EXPLAINED'], true)) {
-                $existing->forceFill($attributes + ['last_seen_at' => now()])->save();
+                // EA-8 (P-3): "seen again" with nothing else changed is a quiet column update, not a model save: every save wrote one
+                // append-only audit row, which at 436 open exceptions a run was about 125,000 rows a day that can never be pruned.
+                $existing->forceFill($attributes);
+
+                if ($existing->isDirty()) {
+                    $existing->forceFill(['last_seen_at' => now()])->save();
+                } else {
+                    OperationalException::withoutGlobalScopes()->whereKey($existing->id)->toBase()->update(['last_seen_at' => now()]);
+                }
 
                 continue;
             }
