@@ -128,7 +128,7 @@
                             </div>
                         @endif
                     </div>
-                    <div class="dot-table-wrap">
+                    <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                         <table class="dot-ledger">
                             <thead><tr><th>Role</th><th>Machine</th><th>Operator</th><th>Since</th><th></th></tr></thead>
                             <tbody>
@@ -186,7 +186,7 @@
 
             <section class="dot-panel dot-panel--flush" aria-label="Not on the line-up">
                 <div class="dot-panel__head"><h2 class="dot-panel__title">Not on the line-up ({{ $summary['free'] }})</h2></div>
-                <div class="dot-table-wrap">
+                <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                     <table class="dot-ledger">
                         <thead><tr><th>Machine</th><th>Role</th><th>Operator</th><th>Reason</th></tr></thead>
                         <tbody>

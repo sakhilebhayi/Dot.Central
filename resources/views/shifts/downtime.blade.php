@@ -20,7 +20,7 @@
         </div>
 
         <div class="dot-panel dot-panel--flush">
-            <div class="dot-table-wrap">
+            <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                 <table class="dot-ledger">
                     <thead><tr><th>Unit</th><th>Observed</th><th>Stopped</th><th>Resumed</th><th class="num">Minutes</th><th>Reason</th><th>Note</th>@if($canClassify)<th></th>@endif</tr></thead>
                     <tbody>

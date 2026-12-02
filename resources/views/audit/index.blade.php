@@ -14,24 +14,24 @@
         </div>
 
         <form method="GET" action="{{ route('audit.index') }}" class="dot-card" style="padding:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem;margin-bottom:1.5rem;">
-            <select name="control_room_id" class="dot-input">
+            <select name="control_room_id" aria-label="Control room" class="dot-input">
                 <option value="">All control rooms</option>
                 @foreach($controlRooms as $room)
                     <option value="{{ $room->id }}" @selected(($filters['control_room_id'] ?? null) == $room->id)>{{ $room->name }}</option>
                 @endforeach
             </select>
-            <select name="action" class="dot-input">
+            <select name="action" aria-label="Action" class="dot-input">
                 <option value="">All actions</option>
                 @foreach($actions as $action)
                     <option value="{{ $action }}" @selected(($filters['action'] ?? null) === $action)>{{ $action }}</option>
                 @endforeach
             </select>
-            <input type="date" name="from" value="{{ $filters['from'] ?? '' }}" class="dot-input" aria-label="From date" />
-            <input type="date" name="to" value="{{ $filters['to'] ?? '' }}" class="dot-input" aria-label="To date" />
+            <input type="date" name="from" aria-label="From date" value="{{ $filters['from'] ?? '' }}" class="dot-input" />
+            <input type="date" name="to" aria-label="To date" value="{{ $filters['to'] ?? '' }}" class="dot-input" />
             <button type="submit" class="dot-btn dot-btn-primary">Filter</button>
         </form>
 
-        <div class="dot-card" style="overflow:auto;">
+        <div class="dot-card" style="overflow:auto;" tabindex="0" role="region" aria-label="Audit entries, scrolls sideways when narrow">
             <table style="width:100%;border-collapse:collapse;font-size:0.78rem;">
                 <thead>
                     <tr style="text-align:left;color:var(--text-muted);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;">

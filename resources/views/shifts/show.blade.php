@@ -16,7 +16,7 @@
 
         <div class="dot-panel dot-panel--flush" style="margin-bottom:1.25rem;">
             <div class="dot-panel__head"><h2 class="dot-panel__title">Faces (line-up) · <span class="dot-badge dot-badge--{{ $lineupStatus->isConfirmed() ? 'ok' : 'warn' }}">{{ $lineupStatus->exists ? $lineupStatus->status : 'NOT STARTED' }}</span></h2><a href="{{ route('shifts.lineup', $shift) }}" class="dot-panel__action">Open line-up</a></div>
-            <div class="dot-table-wrap">
+            <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                 <table class="dot-ledger">
                     <thead><tr><th>#</th><th>Material / work</th><th>Loading units</th><th>Trucks</th><th>Support</th><th>Cut / blocks</th></tr></thead>
                     <tbody>
@@ -33,7 +33,7 @@
         <div class="dot-panels dot-panels--split">
             <div class="dot-panel dot-panel--flush">
                 <div class="dot-panel__head"><h2 class="dot-panel__title">Machines needing attention</h2><a href="{{ route('control-rooms.fleet', $controlRoom) }}" class="dot-panel__action">Fleet board</a></div>
-                <div class="dot-table-wrap">
+                <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                     <table class="dot-ledger">
                         <thead><tr><th>Unit</th><th>State</th><th>Last heard</th><th class="num">Run h</th><th class="num">Stoppage</th></tr></thead>
                         <tbody>

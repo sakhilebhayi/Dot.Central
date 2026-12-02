@@ -14,7 +14,7 @@
         <div class="dot-split" id="shifts">
             <div class="dot-panel dot-panel--flush">
                 <div class="dot-panel__head"><h2 class="dot-panel__title">Shift types</h2></div>
-                <div class="dot-table-wrap"><table class="dot-ledger"><thead><tr><th>Code</th><th>Name</th><th>Start</th><th>End</th><th>Crosses midnight</th><th>Active</th><th></th></tr></thead><tbody>
+                <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow"><table class="dot-ledger"><thead><tr><th>Code</th><th>Name</th><th>Start</th><th>End</th><th>Crosses midnight</th><th>Active</th><th></th></tr></thead><tbody>
                     @foreach($shiftTypes as $t)<tr><td class="dot-ledger__key">{{ $t->code }}</td><td>{{ $t->name }}</td><td class="dot-ledger__key">{{ $t->starts_at }}</td><td class="dot-ledger__key">{{ $t->ends_at }}</td><td>{{ $t->crosses_midnight ? 'yes' : 'no' }}</td><td>{{ $t->is_active ? 'yes' : 'no' }}</td><td><form method="POST" action="{{ route('control-rooms.admin.shift-types.toggle', [$controlRoom, $t]) }}">@csrf<button class="dot-btn dot-btn-ghost dot-btn-sm">{{ $t->is_active ? 'Deactivate' : 'Activate' }}</button></form></td></tr>@endforeach
                 </tbody></table></div>
             </div>
@@ -30,7 +30,7 @@
         <div class="dot-split" id="reasons">
             <div class="dot-panel dot-panel--flush">
                 <div class="dot-panel__head"><h2 class="dot-panel__title">Stoppage reasons</h2></div>
-                <div class="dot-table-wrap"><table class="dot-ledger"><thead><tr><th>Code</th><th>Reason</th><th>Category</th><th>Availability</th><th>Description</th><th>Active</th><th></th></tr></thead><tbody>
+                <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow"><table class="dot-ledger"><thead><tr><th>Code</th><th>Reason</th><th>Category</th><th>Availability</th><th>Description</th><th>Active</th><th></th></tr></thead><tbody>
                     @foreach($reasons as $r)<tr><td class="dot-ledger__key">{{ $r->code }}</td><td>{{ $r->name }}</td><td>{{ $r->category }}</td><td>{{ $r->counts_against_availability ? 'counts' : 'operational' }}</td><td>{{ $r->requires_description ? 'required' : '—' }}</td><td>{{ $r->is_active ? 'yes' : 'no' }}</td><td><form method="POST" action="{{ route('control-rooms.admin.reasons.toggle', [$controlRoom, $r]) }}">@csrf<button class="dot-btn dot-btn-ghost dot-btn-sm">{{ $r->is_active ? 'Deactivate' : 'Activate' }}</button></form></td></tr>@endforeach
                 </tbody></table></div>
             </div>
@@ -48,7 +48,7 @@
         <div class="dot-split" id="operators">
             <div class="dot-panel dot-panel--flush">
                 <div class="dot-panel__head"><h2 class="dot-panel__title">Operators</h2><span class="dot-panel__action dot-panel__action--faint">{{ $operators->count() }} on record</span></div>
-                <div class="dot-table-wrap"><table class="dot-ledger"><thead><tr><th>Employee no.</th><th>Name</th><th>Source</th><th>Tag</th><th>Active</th><th></th></tr></thead><tbody>
+                <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow"><table class="dot-ledger"><thead><tr><th>Employee no.</th><th>Name</th><th>Source</th><th>Tag</th><th>Active</th><th></th></tr></thead><tbody>
                     @forelse($operators as $o)<tr><td class="dot-ledger__key">{{ $o->employee_number }}</td><td>{{ $o->name() }}</td><td>{{ $o->isFromDotMines() ? 'Dot.Mines'.($o->employment_status ? ' · '.$o->employment_status : '') : 'local' }}</td><td class="dot-ledger__key">{{ $o->tag_id ?? '—' }}</td><td>{{ $o->is_active ? 'yes' : 'no' }}</td><td><form method="POST" action="{{ route('control-rooms.admin.operators.toggle', [$controlRoom, $o]) }}">@csrf<button class="dot-btn dot-btn-ghost dot-btn-sm">{{ $o->is_active ? 'Deactivate' : 'Activate' }}</button></form></td></tr>@empty<tr><td colspan="5" class="dot-ledger__empty">No operators yet. They arrive from Dot.Mines on the next sync (operators scope); add one here only for a person Dot.Mines does not know.</td></tr>@endforelse
                 </tbody></table></div>
             </div>
@@ -63,7 +63,7 @@
         </div>
         <div class="dot-panel dot-panel--flush" id="roles">
             <div class="dot-panel__head"><h2 class="dot-panel__title">Equipment roles</h2><span class="dot-panel__action dot-panel__action--faint">guessed from Dot.Mines model and capacity; set it here when the guess is wrong</span></div>
-            <div class="dot-table-wrap"><table class="dot-ledger"><thead><tr><th>Unit</th><th>Model</th><th>Capacity</th><th>Role</th><th>Source</th><th></th></tr></thead><tbody>
+            <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow"><table class="dot-ledger"><thead><tr><th>Unit</th><th>Model</th><th>Capacity</th><th>Role</th><th>Source</th><th></th></tr></thead><tbody>
                 @forelse($equipment as $e)<tr><td class="dot-ledger__key">{{ $e->name }}</td><td>{{ trim(($e->manufacturer ?? '').' '.($e->model ?? '')) ?: '—' }}</td><td class="num">{{ $e->capacity !== null ? $e->capacity.' t' : '—' }}</td><td>{{ \App\Support\RoleClass::label($e->role_class) }}</td><td>{{ $e->role_class_source ?? '—' }}</td><td><form method="POST" action="{{ route('control-rooms.admin.equipment-role', [$controlRoom, $e]) }}" class="dot-inline-form">@csrf<select name="role_class" class="dot-input dot-input--auto" aria-label="Role for {{ $e->name }}">@foreach($roleClasses as $code => $label)<option value="{{ $code }}" @selected($e->role_class === $code)>{{ $label }}</option>@endforeach</select><input name="reason" class="dot-input dot-input--reason" placeholder="Reason (audited)" required aria-label="Reason for {{ $e->name }}" /><button class="dot-btn dot-btn-ghost dot-btn-sm">Set</button></form></td></tr>@empty<tr><td colspan="6" class="dot-ledger__empty">No machines mirrored yet.</td></tr>@endforelse
             </tbody></table></div>
         </div>

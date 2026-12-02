@@ -60,12 +60,12 @@
 
                 <form method="POST" action="{{ route('control-rooms.dispatch-decisions.store', $controlRoom) }}" data-busy="Logging…" style="margin-bottom:1.25rem;display:flex;flex-direction:column;gap:0.5rem;">
                     @csrf
-                    <select name="workflow_type" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;">
+                    <select name="workflow_type" aria-label="Decision type" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;">
                         @foreach($workflowTypes as $type)
                             <option value="{{ $type }}">{{ ucfirst($type) }}</option>
                         @endforeach
                     </select>
-                    <input type="datetime-local" name="decided_at" required value="{{ now()->format('Y-m-d\TH:i') }}" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
+                    <input type="datetime-local" name="decided_at" aria-label="Decided at" required value="{{ now()->format('Y-m-d\TH:i') }}" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
                     <input type="text" name="summary" placeholder="Summary (optional)" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
                     <button type="submit" class="dot-btn dot-btn-primary">Log Decision</button>
                 </form>
@@ -134,13 +134,13 @@
 
                 <form method="POST" action="{{ route('control-rooms.operator-sessions.store', $controlRoom) }}" data-busy="Starting…" style="margin-bottom:1.25rem;display:flex;flex-direction:column;gap:0.5rem;">
                     @csrf
-                    <select name="user_id" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;">
+                    <select name="user_id" aria-label="Operator for the session" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;">
                         @foreach($members as $member)
                             <option value="{{ $member->id }}">{{ $member->name }}</option>
                         @endforeach
                     </select>
                     <input type="text" name="shift_label" placeholder="Shift label (e.g. day)" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
-                    <input type="datetime-local" name="started_at" required value="{{ now()->format('Y-m-d\TH:i') }}" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
+                    <input type="datetime-local" name="started_at" aria-label="Session started at" required value="{{ now()->format('Y-m-d\TH:i') }}" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;" />
                     <button type="submit" class="dot-btn dot-btn-primary">Start Session</button>
                 </form>
 
@@ -178,7 +178,7 @@
                 @if($assignableUsers->isNotEmpty())
                 <form method="POST" action="{{ route('control-rooms.members.store', $controlRoom) }}" style="display:flex;gap:0.5rem;margin-bottom:1rem;">
                     @csrf
-                    <select name="user_id" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;flex:1;">
+                    <select name="user_id" aria-label="Person to add to the room" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:0.4rem;padding:0.45rem 0.6rem;font-size:0.78rem;flex:1;">
                         @foreach($assignableUsers as $candidate)
                             <option value="{{ $candidate->id }}">{{ $candidate->name }} ({{ $candidate->email }})</option>
                         @endforeach

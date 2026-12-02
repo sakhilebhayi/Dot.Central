@@ -243,6 +243,7 @@
         --signal: #8a5c07;
         --signal-rgb: 138, 92, 7;
         --signal-quiet: rgba(138, 92, 7, 0.1);
+        --dh-avatar-ink: #ffffff; /* EA-5: white on the day amber is 5.9:1; the shared default ink was not enough */
 
         --ok: #17794a;
         --warn: #8a5c07;
@@ -326,6 +327,8 @@
         --ok: #3fbf7f;
         --warn: #f2a70b;
         --bad: #ef6461;
+        --dh-avatar-ink: #1b2124;
+        --bad-text: #ff8f8c; /* EA-5: danger text on its tinted button, 4.5:1 or better */
         --info: #5b9dd9;
         --review: #e3c04a;
         --ok-quiet: rgba(63, 191, 127, 0.13);
@@ -696,7 +699,7 @@ select.dot-select option, select.dot-input option { background: var(--panel); co
 .dot-btn-primary:hover { filter: brightness(1.08); }
 .dot-btn-ghost { background: transparent; color: var(--text-muted); border-color: var(--rule); }
 .dot-btn-ghost:hover { background: var(--panel-raised); color: var(--text); }
-.dot-btn-danger { background: var(--bad-quiet); color: var(--bad); border-color: rgba(239, 100, 97, 0.35); }
+.dot-btn-danger { background: var(--bad-quiet); color: var(--bad-text, var(--bad)); border-color: rgba(239, 100, 97, 0.35); }
 .dot-btn-danger:hover { background: rgba(239, 100, 97, 0.22); }
 .dot-btn-sm { padding: 0.25rem 0.55rem; font-size: var(--t-xs); }
 .dot-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.45rem; border-radius: var(--r-sm); font-family: var(--font-mono); font-size: var(--t-micro); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; background: var(--panel-raised); color: var(--text-muted); white-space: nowrap; }

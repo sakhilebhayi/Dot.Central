@@ -19,7 +19,7 @@
         @if($shiftsToApprove->isNotEmpty())
         <div class="dot-panel dot-panel--flush" style="margin-bottom:1.25rem;">
             <div class="dot-panel__head"><h2 class="dot-panel__title">Closed shifts awaiting approval</h2></div>
-            <div class="dot-table-wrap"><table class="dot-ledger"><thead><tr><th>Shift</th><th>Room</th><th>Closed</th><th></th></tr></thead><tbody>
+            <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow"><table class="dot-ledger"><thead><tr><th>Shift</th><th>Room</th><th>Closed</th><th></th></tr></thead><tbody>
                 @foreach($shiftsToApprove as $s)
                 <tr><td class="dot-ledger__key">{{ $s->label() }}</td><td>{{ $s->controlRoom?->name }}</td><td class="dot-ledger__key">{{ Format::stamp($s->closed_at) }}</td>
                     <td style="display:flex;gap:0.5rem;"><a href="{{ route('shifts.review', $s) }}" class="dot-btn dot-btn-ghost dot-btn-sm">Review</a>@can('approve', $s)<form method="POST" action="{{ route('shifts.approve', $s) }}">@csrf<button class="dot-btn dot-btn-primary dot-btn-sm">Approve shift</button></form>@endcan</td></tr>
@@ -36,7 +36,7 @@
 
         <div class="dot-panel dot-panel--flush" style="margin-top:1.25rem;">
             <div class="dot-panel__head"><h2 class="dot-panel__title">Recent decisions</h2></div>
-            <div class="dot-table-wrap"><table class="dot-ledger"><thead><tr><th>Decided</th><th>Decision</th><th>Exception</th><th>Comment</th></tr></thead><tbody>
+            <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow"><table class="dot-ledger"><thead><tr><th>Decided</th><th>Decision</th><th>Exception</th><th>Comment</th></tr></thead><tbody>
                 @forelse($decisions as $d)
                 <tr><td class="dot-ledger__key">{{ Format::stamp($d->decided_at) }}</td><td><span class="dot-badge dot-badge--{{ $d->status === 'APPROVED' ? 'ok' : 'bad' }}">{{ $d->status }}</span></td><td>{{ $d->rule_code }} {{ $d->title }}</td><td>{{ $d->decision_comment ?? '—' }}</td></tr>
                 @empty

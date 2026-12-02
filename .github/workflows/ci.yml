@@ -103,15 +103,65 @@ jobs:
       - name: npm audit
         run: npm audit --audit-level=moderate
 
+  # EA-5 (A-01): axe-core (WCAG 2.2 A and AA) on the real pages, signed in as the seeded pilot administrator, in both colour schemes
+  # at phone and desktop width, on a scratch SQLite database. Serious or critical findings, a page that scrolls sideways, a page
+  # without one h1 and a title shared by two pages fail the run. Playwright and axe are installed here only (--no-save).
+  accessibility:
+    name: Accessibility (axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, sqlite3, bcmath, gd, zip, mbstring, intl, pcntl
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Prepare the app on a scratch database
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --no-progress --prefer-dist
+          sed -i 's/^APP_ENV=.*/APP_ENV=local/; s/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/; /^DB_DATABASE=/d; /^DB_HOST=/d; /^DB_PORT=/d; /^DB_USERNAME=/d; /^DB_PASSWORD=/d; s#^APP_URL=.*#APP_URL=http://127.0.0.1:8000#; s/^MAIL_MAILER=.*/MAIL_MAILER=array/; s/^QUEUE_CONNECTION=.*/QUEUE_CONNECTION=sync/; s/^SESSION_DRIVER=.*/SESSION_DRIVER=file/; s/^CACHE_STORE=.*/CACHE_STORE=file/' .env
+          printf 'DB_DATABASE=%s/database/a11y.sqlite\nDOTSSO_ENABLED=false\nAPP_DEBUG=false\n' "$GITHUB_WORKSPACE" >> .env
+          touch database/a11y.sqlite
+          php artisan key:generate
+          php artisan migrate --force
+          php artisan db:seed --force
+          npm ci --silent
+          npm run build
+
+      - name: Start the app
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8000 > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8000/up && break; sleep 1; done
+
+      - name: axe scan
+        env:
+          BASE: http://127.0.0.1:8000
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1 @axe-core/playwright@4.10.1
+          npx playwright install --with-deps chromium
+          node tests/a11y/axe-pages.mjs
+
   quality-gate:
     name: Quality Gate (all checks must pass)
     runs-on: ubuntu-latest
-    needs: [tests, code-style, static-php]
+    needs: [tests, code-style, static-php, accessibility]
     if: always()
     steps:
       - name: Fail if any blocking job did not succeed
         run: |
-          echo "tests=${{ needs.tests.result }} code-style=${{ needs.code-style.result }} static-php=${{ needs.static-php.result }}"
+          echo "tests=${{ needs.tests.result }} code-style=${{ needs.code-style.result }} static-php=${{ needs.static-php.result }} accessibility=${{ needs.accessibility.result }}"
           [ "${{ needs.tests.result }}" = "success" ] || exit 1
           [ "${{ needs.code-style.result }}" = "success" ] || exit 1
           [ "${{ needs.static-php.result }}" = "success" ] || exit 1
+          [ "${{ needs.accessibility.result }}" = "success" ] || exit 1

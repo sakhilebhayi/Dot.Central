@@ -4,6 +4,7 @@ use App\Console\Commands\BackupSqliteDatabase;
 use App\Console\Commands\EvaluateRules;
 use App\Console\Commands\FlushMemoryOutboxes;
 use App\Console\Commands\PruneMemoryOutbox;
+use App\Console\Commands\PruneOperationalData;
 use App\Console\Commands\RefreshMinesHours;
 use App\Console\Commands\ReportMemoryIncidents;
 use App\Console\Commands\ScanStaleSessions;
@@ -44,6 +45,10 @@ Schedule::command(RefreshMinesHours::class)
 // connection is paused and for time-based rules (unacknowledged alerts,
 // overrun shifts).
 Schedule::command(EvaluateRules::class)->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+
+// EA-5 (P-04): retention for the tables that only grow. Does nothing until RETENTION_ENABLED is set (the periods are the owner's to approve);
+// not in the essential cron list, so it stays paused with the rest under the owner order.
+Schedule::command(PruneOperationalData::class)->dailyAt('03:30')->withoutOverlapping()->onOneServer();
 
 // Liveness of the platform itself (issue I-17): the Health page shows when
 // the scheduler last ticked and when a queue worker last ran a job.

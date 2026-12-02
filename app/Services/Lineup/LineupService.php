@@ -174,15 +174,58 @@ final class LineupService
     public function downAt(Equipment $unit, Carbon $at): ?array
     {
         $event = EquipmentStatusEvent::where('equipment_id', $unit->id)->where('field', 'mines_status')->where('observed_at', '<=', $at)->orderByDesc('observed_at')->first();
+
+        $classifications = DowntimeClassification::withoutGlobalScopes()->with('reason')->where('equipment_id', $unit->id)
+            ->where('started_at', '<=', $at)->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>', $at))
+            ->get();
+
+        return $this->downFrom($unit, $event, $classifications);
+    }
+
+    /**
+     * The same answer as downAt() for every unit at once, in two queries (EA-5, P-01), keyed by equipment id. The fleet board and the
+     * line-up pool used to ask per machine, about four queries each.
+     *
+     * @param  Collection<int, Equipment>  $units
+     * @return array<int, array{cause: string, since: Carbon|null}|null>
+     */
+    public function downAtMany(Collection $units, Carbon $at): array
+    {
+        $ids = $units->pluck('id')->all();
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $events = EquipmentStatusEvent::query()->whereIn('equipment_id', $ids)->where('field', 'mines_status')->where('observed_at', '<=', $at)
+            ->whereRaw('observed_at = (select max(e2.observed_at) from equipment_status_events as e2 where e2.equipment_id = equipment_status_events.equipment_id and e2.field = ? and e2.observed_at <= ?)', ['mines_status', $at])
+            ->orderByDesc('id')->get()->unique('equipment_id')->keyBy('equipment_id');
+
+        $classifications = DowntimeClassification::withoutGlobalScopes()->with('reason')->whereIn('equipment_id', $ids)
+            ->where('started_at', '<=', $at)->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>', $at))
+            ->get()->groupBy('equipment_id');
+
+        $out = [];
+        foreach ($units as $unit) {
+            $out[$unit->id] = $this->downFrom($unit, $events->get($unit->id), $classifications->get($unit->id, collect()));
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  Collection<int, DowntimeClassification>  $classifications  the ones covering the moment
+     * @return array{cause: string, since: Carbon|null}|null
+     */
+    private function downFrom(Equipment $unit, ?EquipmentStatusEvent $event, Collection $classifications): ?array
+    {
         $status = $event->to_value ?? $unit->mines_status;
 
         if (in_array($status, self::STOPPED, true)) {
             return ['cause' => 'Dot.Mines: '.$status, 'since' => $event?->observed_at];
         }
 
-        $classification = DowntimeClassification::withoutGlobalScopes()->with('reason')->where('equipment_id', $unit->id)
-            ->where('started_at', '<=', $at)->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>', $at))
-            ->get()->first(fn (DowntimeClassification $c) => $c->reason?->counts_against_availability === true);
+        $classification = $classifications->first(fn (DowntimeClassification $c) => $c->reason?->counts_against_availability === true);
 
         if ($classification !== null) {
             return ['cause' => (string) $classification->reason?->name, 'since' => $classification->started_at];
@@ -213,9 +256,11 @@ final class LineupService
         $assignments = ShiftOperatorAssignment::withoutGlobalScopes()->with('operator')->where('shift_id', $shift->id)->whereNull('to_at')->get()->keyBy('equipment_id');
         $minesOperators = Operator::withoutGlobalScopes()->where('control_room_id', $shift->control_room_id)->whereIn('mines_operator_id', $units->pluck('mines_operator_id')->filter()->all())->get()->keyBy('mines_operator_id');
 
+        $downs = $this->downAtMany($units, $at);
+
         $rows = [];
         foreach ($units as $unit) {
-            $rows[] = $this->poolRow($unit, $at, $allocations[$unit->id] ?? [], $standbys->get($unit->id), $assignments->get($unit->id), $unit->mines_operator_id !== null ? $minesOperators->get($unit->mines_operator_id) : null);
+            $rows[] = $this->poolRow($unit, $at, $allocations[$unit->id] ?? [], $standbys->get($unit->id), $assignments->get($unit->id), $unit->mines_operator_id !== null ? $minesOperators->get($unit->mines_operator_id) : null, $downs[$unit->id] ?? null);
         }
 
         return collect($rows);
@@ -225,10 +270,9 @@ final class LineupService
      * @param  list<LineupAllocation>  $placements
      * @return PoolRow
      */
-    private function poolRow(Equipment $unit, Carbon $at, array $placements, mixed $standby, mixed $assignment, mixed $minesOperator = null): array
+    private function poolRow(Equipment $unit, Carbon $at, array $placements, mixed $standby, mixed $assignment, mixed $minesOperator = null, ?array $down = null): array
     {
         $placements = collect($placements);
-        $down = $this->downAt($unit, $at);
         $standby = $standby instanceof LineupStandby ? $standby : null;
         $assignment = $assignment instanceof ShiftOperatorAssignment ? $assignment : null;
 
@@ -278,7 +322,7 @@ final class LineupService
 
         // The next number is read under the shift's lock, so two faces added (or split) at once never share a number.
         // The unique index (I-34) is the last guard: a clash is tried once more, with a fresh number.
-        $face = $this->numberingFaces($shift, fn (): LineupFace => DB::transaction(function () use ($shift, $location, $attrs, $at): LineupFace {
+        $created = fn (): LineupFace => $this->numberingFaces($shift, fn (): LineupFace => DB::transaction(function () use ($shift, $location, $attrs, $at): LineupFace {
             $this->lockShiftFaces($shift);
             $kind = $attrs['kind'] ?? 'LOADING';
             $face = LineupFace::create($location + [
@@ -296,12 +340,18 @@ final class LineupService
             return $face;
         }));
 
-        foreach ($attrs['loader_ids'] ?? [] as $id) {
-            $unit = Equipment::withoutGlobalScopes()->where('control_room_id', $shift->control_room_id)->findOrFail($id);
-            $this->place($shift, $face, $unit, $user, $hhmm, true);
-        }
+        // EA-5 (F-03): the face and its loaders are one transaction (nested when called from a copy), so a refused loader leaves no
+        // face without its loaders behind.
+        return DB::transaction(function () use ($created, $attrs, $shift, $user, $hhmm): LineupFace {
+            $face = $created();
 
-        return $face;
+            foreach ($attrs['loader_ids'] ?? [] as $id) {
+                $unit = Equipment::withoutGlobalScopes()->where('control_room_id', $shift->control_room_id)->findOrFail($id);
+                $this->place($shift, $face, $unit, $user, $hhmm, true);
+            }
+
+            return $face;
+        });
     }
 
     /**
@@ -1236,40 +1286,47 @@ final class LineupService
     public function copyFromPrevious(Shift $shift, User $user): array
     {
         $this->guardWritable($shift);
-        if ($this->faces($shift)->isNotEmpty()) {
-            $this->refuse('LU-01', 'The line-up already has faces; copying would duplicate them.');
-        }
-        $proposal = $this->proposal($shift);
-        if ($proposal['previous'] === null || $proposal['faces'] === []) {
-            $this->refuse('LU-05', 'Nothing to copy: the previous shift has no faces on record.');
-        }
 
-        $placed = 0;
-        $skipped = [];
-        foreach ($proposal['faces'] as $row) {
-            $source = $row['face'];
-            $face = $this->addFace($shift, ['location' => $this->carriedLocation($shift, $source), 'kind' => $source->kind, 'material' => $source->material, 'activity' => $source->activity, 'cut' => $source->cut, 'blocks' => $source->blocks ?? [], 'notes' => $source->notes], $user);
-            foreach (array_merge($row['loaders'], $row['trucks'], $row['support']) as $unit) {
-                if ($unit->retired_at !== null) {
-                    $skipped[] = $unit->name.' (retired)';
+        // EA-5 (F-03): the whole copy is one transaction, and the "already has faces" check is made under the shift's lock, so two
+        // simultaneous copies cannot both pass it and duplicate the line-up, and a failure part way leaves nothing half copied.
+        return DB::transaction(function () use ($shift, $user): array {
+            $this->lockShiftFaces($shift);
 
-                    continue;
-                }
-                try {
-                    $this->place($shift, $face, $unit, $user, null, true);
-                    $placed++;
-                } catch (ValidationException $e) {
-                    $skipped[] = $unit->name.' ('.$this->firstMessage($e).')';
+            if ($this->faces($shift)->isNotEmpty()) {
+                $this->refuse('LU-01', 'The line-up already has faces; copying would duplicate them.');
+            }
+            $proposal = $this->proposal($shift);
+            if ($proposal['previous'] === null || $proposal['faces'] === []) {
+                $this->refuse('LU-05', 'Nothing to copy: the previous shift has no faces on record.');
+            }
+
+            $placed = 0;
+            $skipped = [];
+            foreach ($proposal['faces'] as $row) {
+                $source = $row['face'];
+                $face = $this->addFace($shift, ['location' => $this->carriedLocation($shift, $source), 'kind' => $source->kind, 'material' => $source->material, 'activity' => $source->activity, 'cut' => $source->cut, 'blocks' => $source->blocks ?? [], 'notes' => $source->notes], $user);
+                foreach (array_merge($row['loaders'], $row['trucks'], $row['support']) as $unit) {
+                    if ($unit->retired_at !== null) {
+                        $skipped[] = $unit->name.' (retired)';
+
+                        continue;
+                    }
+                    try {
+                        $this->place($shift, $face, $unit, $user, null, true);
+                        $placed++;
+                    } catch (ValidationException $e) {
+                        $skipped[] = $unit->name.' ('.$this->firstMessage($e).')';
+                    }
                 }
             }
-        }
 
-        $lineup = $this->lineup($shift);
-        $lineup->copied_from_shift_id = $proposal['previous']->id;
-        $lineup->save();
-        $this->audits->record('updated', $lineup, ['copied_from_shift_id' => ['old' => null, 'new' => $proposal['previous']->id]], 'Line-up copied from '.$proposal['previous']->label(), $shift->controlRoom, $user, shiftId: $shift->id);
+            $lineup = $this->lineup($shift);
+            $lineup->copied_from_shift_id = $proposal['previous']->id;
+            $lineup->save();
+            $this->audits->record('updated', $lineup, ['copied_from_shift_id' => ['old' => null, 'new' => $proposal['previous']->id]], 'Line-up copied from '.$proposal['previous']->label(), $shift->controlRoom, $user, shiftId: $shift->id);
 
-        return ['faces' => count($proposal['faces']), 'placed' => $placed, 'operators' => $this->fillOperators($shift, $user), 'skipped' => $skipped];
+            return ['faces' => count($proposal['faces']), 'placed' => $placed, 'operators' => $this->fillOperators($shift, $user), 'skipped' => $skipped];
+        });
     }
 
     /** Fill empty operator fields: the operator Dot.Mines has on the machine now, else the previous shift's; machines down or on standby, and people already assigned, are left alone. */

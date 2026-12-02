@@ -44,7 +44,7 @@
                 <div class="dot-panel dot-panel--flush">
                     <div class="dot-panel__head"><h2 class="dot-panel__title">Shift result (derived)</h2></div>
                     <div class="dot-panel__body">@include('shifts._tiles')</div>
-                    <div class="dot-table-wrap">
+                    <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                         <table class="dot-ledger">
                             <thead><tr><th>Unit</th><th>State at end</th><th class="num">Opening h</th><th class="num">Closing h</th><th class="num">Run h</th><th class="num">Loads</th><th class="num">Production</th><th class="num">Stoppage</th></tr></thead>
                             <tbody>

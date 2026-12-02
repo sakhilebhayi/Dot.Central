@@ -42,17 +42,22 @@ class FleetBoard extends Component
         $alerts = Alert::withoutGlobalScopes()->where('control_room_id', $this->controlRoom->id)->whereNull('cleared_at')->whereNotNull('equipment_id')->get()->groupBy('equipment_id');
         $exceptions = OperationalException::withoutGlobalScopes()->where('control_room_id', $this->controlRoom->id)->needsAttention()->whereNotNull('equipment_id')->get()->groupBy('equipment_id');
 
-        $rows = Equipment::withoutGlobalScopes()
+        $units = Equipment::withoutGlobalScopes()
             ->where('control_room_id', $this->controlRoom->id)
             ->whereNull('retired_at')
             ->orderBy('name')
-            ->get()
-            ->map(function (Equipment $unit) use ($connection, $freshness, $pool, $openStoppages, $alerts, $exceptions, $lineup, $shift): array {
+            ->get();
+
+        // EA-5 (P-01): with no open shift the down state of every machine comes from two queries, not four per machine.
+        $downs = $shift === null ? $lineup->downAtMany($units, now()) : [];
+
+        $rows = $units
+            ->map(function (Equipment $unit) use ($connection, $freshness, $pool, $openStoppages, $alerts, $exceptions, $shift, $downs): array {
                 $evaluation = $connection === null
                     ? ['state' => EquipmentState::Unknown, 'freshness' => 'missing', 'age_seconds' => null]
                     : $freshness->forEquipment($unit, $connection);
                 $p = $pool->get($unit->id);
-                $down = $p !== null ? $p['down'] : ($shift === null ? $lineup->downAt($unit, now()) : null);
+                $down = $p !== null ? $p['down'] : ($shift === null ? ($downs[$unit->id] ?? null) : null);
                 $lineupState = $p['state'] ?? ($down !== null ? 'DOWN' : null);
                 $stoppage = $openStoppages->get($unit->id);
 

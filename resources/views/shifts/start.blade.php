@@ -87,7 +87,7 @@
                     @if($outstanding['exceptions']->isEmpty())
                         <p style="font-size:var(--t-sm);color:var(--text-quiet);">none</p>
                     @else
-                        <div class="dot-table-wrap"><table class="dot-ledger"><thead><tr><th>Sev</th><th>Rule</th><th>Unit</th><th>Detail</th></tr></thead><tbody>
+                        <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow"><table class="dot-ledger"><thead><tr><th>Sev</th><th>Rule</th><th>Unit</th><th>Detail</th></tr></thead><tbody>
                             @foreach($outstanding['exceptions']->take(12) as $e)<tr><td><span class="dot-badge dot-badge--{{ $e->tone() }}">{{ $e->severity }}</span></td><td class="dot-ledger__key">{{ $e->rule_code }}</td><td class="dot-ledger__key">{{ $e->equipment?->name ?? '—' }}</td><td>{{ $e->title }}</td></tr>@endforeach
                         </tbody></table></div>
                         @if($outstanding['exceptions']->count() > 12)<p class="dot-readout__context">+ {{ $outstanding['exceptions']->count() - 12 }} more under <a href="{{ route('exceptions.index', ['room' => $controlRoom->id]) }}" style="color:var(--signal);">Exceptions</a></p>@endif

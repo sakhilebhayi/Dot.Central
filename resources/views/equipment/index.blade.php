@@ -21,7 +21,7 @@
         </div>
 
         <div class="dot-panel dot-panel--flush">
-            <div class="dot-table-wrap">
+            <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                 <table class="dot-ledger">
                     <thead><tr><th>Unit</th><th>Type</th><th>State</th><th>Last heard</th><th class="num">Engine h</th><th>Hours as of</th><th class="num">Fuel</th><th>Area</th></tr></thead>
                     <tbody>
