@@ -9,6 +9,9 @@ on:
     - cron: '*/15 * * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   watch:
     name: Scheduler and queue alive

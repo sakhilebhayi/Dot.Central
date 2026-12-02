@@ -60,7 +60,8 @@ Schedule::job(new QueueHeartbeat)->everyFiveMinutes()->name('queue-heartbeat');
 Schedule::command(BackupSqliteDatabase::class)->dailyAt('02:15')->onOneServer();
 
 // Dot.Memory: send what the outbox holds (backstop for the after-commit
-// dispatch) and prune sent rows. See docs/dot-central/14-dot-memory-integration.md.
+// dispatch) and prune sent rows. Under the owner's essential-only order (config/dot_cron.php) these are PAUSED on the shared host:
+// the after-commit dispatch is the live path and anything it misses waits for the cron to be restarted. See docs/dot-central/14-dot-memory-integration.md.
 // Every five minutes: each run is its own PHP process on a host every Dot
 // platform shares (100% CPU on 2026-11-27), and writes are already flushed
 // after commit, so this backstop only catches the odd missed row.

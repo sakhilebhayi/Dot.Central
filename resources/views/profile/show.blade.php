@@ -40,7 +40,7 @@
                 <x-section-border />
 
                 <div class="mt-10 sm:mt-0">
-                    @livewire('profile.delete-user-form')
+                    @livewire('profile.delete-account-form')
                 </div>
             @endif
         </div>

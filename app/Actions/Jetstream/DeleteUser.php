@@ -5,6 +5,7 @@ namespace App\Actions\Jetstream;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Laravel\Jetstream\Contracts\DeletesTeams;
 use Laravel\Jetstream\Contracts\DeletesUsers;
 
@@ -20,12 +21,38 @@ class DeleteUser implements DeletesUsers
      */
     public function delete(User $user): void
     {
+        // EA-6 (D-01): deleting a person never deletes a company. A team that is more than their own space (it has other members,
+        // control rooms, or comes from InfoDot) has to be handed to someone else first.
+        $blockers = self::teamsNeedingAnOwner($user);
+
+        if ($blockers !== []) {
+            throw ValidationException::withMessages(['account' => 'You own '.implode(', ', $blockers).'. Hand ownership to someone else in Team settings first; deleting you would delete it with its control rooms.']);
+        }
+
         DB::transaction(function () use ($user) {
             $this->deleteTeams($user);
             $user->deleteProfilePhoto();
             $user->tokens->each->delete();
             $user->delete();
         });
+    }
+
+    /**
+     * Names of the teams this person owns that must not be deleted with them.
+     *
+     * @return list<string>
+     */
+    public static function teamsNeedingAnOwner(User $user): array
+    {
+        return Team::query()->where('user_id', $user->id)
+            ->get()
+            ->filter(fn (Team $team) => ! $team->personal_team
+                || $team->users()->where('users.id', '!=', $user->id)->exists()
+                || $team->controlRooms()->exists()
+                || ! empty($team->infodot_team_uuid))
+            ->map(fn (Team $team) => $team->name)
+            ->values()
+            ->all();
     }
 
     /**
