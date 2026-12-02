@@ -4,7 +4,6 @@ namespace App\Livewire;
 
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -40,7 +39,6 @@ class NotificationBell extends Component
         unset($this->notifications, $this->unreadCount);
     }
 
-    #[On('notifications-refresh')]
     public function markAllAsRead(): void
     {
         auth()->user()->unreadNotifications->markAsRead();

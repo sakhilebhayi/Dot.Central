@@ -6,11 +6,10 @@ use App\Models\Alert;
 use App\Models\ControlRoom;
 use App\Models\Team;
 use App\Models\User;
-use App\Notifications\AlertRaisedNotification;
+use App\Services\AlertNotifier;
 use App\Services\AlertWorkflow;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -57,14 +56,11 @@ class AlertController extends Controller
             'triggered_at' => ['required', 'date'],
         ]);
 
-        $alert = $controlRoom->alerts()->create($validated + ['source' => 'manual']);
+        $alert = Alert::query()->create($validated + ['control_room_id' => $controlRoom->id, 'source' => 'manual']);
 
-        // EA-3 (S-12): only people who can see this room hear about its alerts (assigned members, managers and
-        // administrators), never the whole team.
-        $recipients = $controlRoom->team->allUsers()
-            ->reject(fn ($user) => $user->id === $request->user()->id)
-            ->filter(fn ($user) => $controlRoom->isAccessibleBy($user));
-        Notification::send($recipients, new AlertRaisedNotification($alert));
+        // EA-3 (S-12), EA-4 (E-02): only people who can see this room hear about it (never the whole team); critical alerts also go by
+        // email to those whose setting asks for it.
+        app(AlertNotifier::class)->raised($alert, $request->user());
 
         return back()->with('status', 'Alert raised.');
     }
@@ -92,6 +88,7 @@ class AlertController extends Controller
         $this->authorize('escalate', $alert);
         $validated = $request->validate(['note' => ['required', 'string', 'max:1000']]);
         $this->workflow->escalate($alert, $request->user(), $validated['note']);
+        app(AlertNotifier::class)->escalated($alert->fresh() ?? $alert, $request->user());
 
         return back()->with('status', 'Escalated.');
     }

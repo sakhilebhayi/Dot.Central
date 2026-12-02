@@ -5,9 +5,8 @@ namespace App\Console\Commands;
 use App\Models\Alert;
 use App\Models\OperatorSession;
 use App\Models\StaleSessionProposal;
-use App\Notifications\AlertRaisedNotification;
+use App\Services\AlertNotifier;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Notification;
 
 class ScanStaleSessions extends Command
 {
@@ -69,7 +68,7 @@ class ScanStaleSessions extends Command
                 'triggered_at' => now(),
             ]);
 
-            Notification::send($controlRoom->team->allUsers(), new AlertRaisedNotification($alert));
+            app(AlertNotifier::class)->raised($alert);
         }
 
         if ($hoursSilent < self::PROPOSAL_THRESHOLD_HOURS) {

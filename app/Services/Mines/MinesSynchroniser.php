@@ -11,6 +11,7 @@ use App\Models\MineArea;
 use App\Models\MinesConnection;
 use App\Models\Operator;
 use App\Models\ProductionRecord;
+use App\Services\AlertNotifier;
 use App\Services\Audits;
 use App\Services\Memory\MemoryRecorder;
 use App\Services\Mines\Exceptions\CredentialRejected;
@@ -520,6 +521,11 @@ final class MinesSynchroniser
         $alert->save();
 
         if ($alert->wasRecentlyCreated) {
+            // EA-4 (E-02): a new open alert from Dot.Mines tells the room (not one that arrives already resolved).
+            if ($alert->cleared_at === null) {
+                app(AlertNotifier::class)->raised($alert);
+            }
+
             app(MemoryRecorder::class)->observeAlert($alert);
         } elseif ($alert->wasChanged('cleared_at') && $alert->cleared_at !== null) {
             app(MemoryRecorder::class)->alertCleared($alert, 'dot-mines');
@@ -734,6 +740,9 @@ final class MinesSynchroniser
         }
 
         $alert->fill(['severity' => $severity, 'title' => $title, 'description' => $description, 'triggered_at' => now(), 'cleared_at' => null])->save();
+
+        // EA-4 (E-02): a system alert (a rejected credential) used to notify nobody. It is new here, or raised again after it was cleared.
+        app(AlertNotifier::class)->raised($alert);
     }
 
     private function resolveSystemAlert(MinesConnection $connection, string $key): void
