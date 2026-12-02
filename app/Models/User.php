@@ -32,6 +32,7 @@ class User extends Authenticatable
      * @var array<int, string>
      */
     protected $fillable = [
+        'alert_email',
         'name',
         'email',
         'password',
@@ -98,6 +99,21 @@ class User extends Authenticatable
      *
      * @return array<string, string>
      */
+    public const ALERT_EMAIL_CHOICES = ['critical', 'warning', 'off'];
+
+    /**
+     * Whether this person wants email for an alert of the given severity (EA-4, E-04): "critical" (the default) mails critical
+     * alerts and escalations, "warning" adds warnings, "off" sends no alert email. The in-app notice is not affected.
+     */
+    public function wantsAlertEmail(string $severity): bool
+    {
+        return match ($this->alert_email ?? 'critical') {
+            'off' => false,
+            'warning' => in_array($severity, ['critical', 'warning'], true),
+            default => $severity === 'critical',
+        };
+    }
+
     protected function casts(): array
     {
         return [

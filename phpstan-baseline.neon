@@ -1,18 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Models/AuditEntry.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Models/ControlRoom.php
-
-		-
 			message: '#^Method App\\Actions\\Jetstream\\CreateTeam\:\:create\(\) should return App\\Models\\Team but returns Illuminate\\Database\\Eloquent\\Model\.$#'
 			identifier: return.type
 			count: 1
@@ -40,12 +28,6 @@ parameters:
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 2
-			path: app/Console/Commands/ScanStaleSessions.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$team\.$#'
-			identifier: property.notFound
-			count: 1
 			path: app/Console/Commands/ScanStaleSessions.php
 
 		-
@@ -91,12 +73,6 @@ parameters:
 			path: app/Http/Controllers/AgentKnowledgeController.php
 
 		-
-			message: '#^Parameter \#1 \$alert of class App\\Notifications\\AlertRaisedNotification constructor expects App\\Models\\Alert, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/AlertController.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 2
@@ -109,10 +85,22 @@ parameters:
 			path: app/Http/Controllers/ControlRoomController.php
 
 		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/AuditEntry.php
+
+		-
 			message: '#^Parameter \#1 \$team of method App\\Models\\User\:\:hasAnyRoleOn\(\) expects App\\Models\\Team, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Models/AuditEntry.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Models/ControlRoom.php
 
 		-
 			message: '#^Parameter \#1 \$team of method App\\Models\\User\:\:hasAnyRoleOn\(\) expects App\\Models\\Team, Illuminate\\Database\\Eloquent\\Model given\.$#'

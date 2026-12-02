@@ -1,4 +1,4 @@
-<div class="cb" x-data @click.outside="if ($wire.open) $wire.set('open', false)" @keydown.escape.window="if ($wire.open) $wire.set('open', false)">
+<div class="cb" wire:poll.60s.visible x-data @click.outside="if ($wire.open) $wire.set('open', false)" @keydown.escape.window="if ($wire.open) $wire.set('open', false)">
     <button type="button" wire:click="toggle" class="dh-icon-btn dh-bell" title="Notifications" aria-haspopup="true" aria-expanded="{{ $open ? 'true' : 'false' }}" aria-controls="cb-panel"
         aria-label="{{ $this->unreadCount > 0 ? 'Notifications, '.$this->unreadCount.' unread' : 'Notifications' }}">
         <span class="material-symbols-rounded" aria-hidden="true">notifications</span>
