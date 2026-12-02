@@ -51,7 +51,7 @@
                     </a>
                 </div>
             @else
-                <div class="dot-table-wrap">
+                <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                 <table class="dot-ledger">
                     <thead>
                         <tr><th>Name</th><th>Dot.Mines</th><th>Status</th><th class="th-num">Decisions</th><th class="th-num">Alerts</th><th aria-label="Open"></th></tr>

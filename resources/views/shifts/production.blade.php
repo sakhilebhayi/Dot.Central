@@ -12,7 +12,7 @@
         @include('shifts._strip')
         @include('shifts._tiles')
         <div class="dot-panel dot-panel--flush">
-            <div class="dot-table-wrap">
+            <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                 <table class="dot-ledger">
                     <thead><tr><th>Unit</th><th>Type</th><th class="num">Loads</th><th class="num">Production</th><th>Unit</th><th class="num">Run h</th><th class="num">Loads / run h</th></tr></thead>
                     <tbody>

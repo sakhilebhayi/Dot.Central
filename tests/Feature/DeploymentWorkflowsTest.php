@@ -34,7 +34,7 @@ class DeploymentWorkflowsTest extends TestCase
 
         $gate = $ci['jobs']['quality-gate'];
         $this->assertSame('Quality Gate (all checks must pass)', $gate['name']);
-        $this->assertEqualsCanonicalizing(['tests', 'code-style', 'static-php'], $gate['needs']);
+        $this->assertEqualsCanonicalizing(['tests', 'code-style', 'static-php', 'accessibility'], $gate['needs']); // EA-5 (A-01): the axe sweep blocks a release
     }
 
     public function test_deploy_runs_only_after_ci_succeeds_on_main_or_by_confirmed_dispatch(): void

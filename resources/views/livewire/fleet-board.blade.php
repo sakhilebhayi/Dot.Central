@@ -1,5 +1,5 @@
 @php use App\Support\Format; use App\Support\EquipmentState; use App\Support\RoleClass; @endphp
-<div class="dot-page" wire:poll.15s>
+<div class="dot-page" wire:poll.15s.visible>
     <div class="dot-page-head">
         <div>
             <h1 class="dot-page-head__title">Fleet board</h1>
@@ -8,13 +8,16 @@
         <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
             <div class="dot-segmented" role="group" aria-label="Filter">
                 @foreach(['all' => 'All ('.$total.')', 'available' => 'Available', 'free' => 'Free', 'attention' => 'Needs attention'] as $key => $label)
-                    <button type="button" class="dot-btn dot-btn-sm {{ $filter === $key ? 'dot-btn-primary' : 'dot-btn-ghost' }}" wire:click="$set('filter', '{{ $key }}')">{{ $label }}</button>
+                    <button type="button" class="dot-btn dot-btn-sm {{ $filter === $key ? 'dot-btn-primary' : 'dot-btn-ghost' }}" aria-pressed="{{ $filter === $key ? 'true' : 'false' }}" wire:click="$set('filter', '{{ $key }}')">{{ $label }}</button>
                 @endforeach
             </div>
             @if($shift)<a href="{{ route('shifts.lineup', $shift) }}" class="dot-btn dot-btn-ghost dot-btn-sm">Line-up</a>@endif
             <a href="{{ route('control-rooms.equipment.index', $controlRoom) }}" class="dot-btn dot-btn-ghost dot-btn-sm">Equipment ledger</a>
         </div>
     </div>
+
+    {{-- EA-5 (U-03): a polite summary, so a count that changes after a refresh is announced once, not read as the whole board. --}}
+    @if($shift)<p class="sr-only" role="status" aria-live="polite">{{ $availability['available'] }} of {{ $total }} machines available, {{ $availability['placed'] }} placed, {{ $availability['free'] }} free, {{ $availability['down'] }} down.</p>@endif
 
     @if($shift)
     <div class="dot-panels dot-panels--5" style="margin-bottom:1rem;">

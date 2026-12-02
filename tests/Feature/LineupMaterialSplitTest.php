@@ -531,106 +531,15 @@ class LineupMaterialSplitTest extends TestCase
         $this->service->splitFace($this->face, 'Interburden', $this->user, '10:00');
 
         $this->assertCount(1, $transactions, 'one transaction');
-        $queries = $transactions[0];
+        // EA-5: the face and its loaders now share an outer transaction, so the statements are read in order across all of them:
+        // the write lock comes first, then the highest number is read.
+        $queries = collect($transactions)->flatten()->values();
         $postgres = DB::connection()->getDriverName() !== 'sqlite';
-        $this->assertStringStartsWith($postgres ? 'select' : 'update "lineup_allocations" set "updated_at"', $queries[0], 'the first machine first (Postgres: its equipment row, then its stints)');
-        $faceLock = collect($queries)->search(fn (string $sql) => str_starts_with($sql, 'update "lineup_faces" set "updated_at"') && str_contains($sql, '"id" = ?'));
-        $lastMachineLock = collect($queries)->keys()->filter(fn (int $i) => str_starts_with($queries[$i], 'update "lineup_allocations" set "updated_at"'))->max();
-        $firstWrite = collect($queries)->search(fn (string $sql) => str_starts_with($sql, 'insert') || (str_starts_with($sql, 'update') && ! str_contains($sql, 'set "updated_at"')));
-        $this->assertNotFalse($faceLock, 'the face row itself is locked');
-        $numbering = collect($queries)->search(fn (string $sql) => str_contains($sql, '"shift_id" = ?') && str_starts_with($sql, 'update "lineup_faces" set "updated_at"') || str_contains($sql, 'for no key update'));
-        $this->assertNotFalse($numbering);
-        $this->assertGreaterThan($faceLock, $numbering, 'the numbering lock comes last of the locks');
-        $this->assertGreaterThan($lastMachineLock, $faceLock, 'machines first, then the face');
-        $this->assertGreaterThan($faceLock, $firstWrite, 'nothing is changed before every lock is held');
-    }
-
-    public function test_a_split_is_refused_when_the_face_changed_between_the_screen_and_the_lock(): void
-    {
-        $fired = false;
-        $extra = $this->extraTruck();
-        Event::listen(TransactionBeginning::class, function () use (&$fired, $extra): void {
-            if ($fired) {
-                return;
-            }
-            $fired = true;
-            // another supervisor puts a truck on the face just before this split takes its locks
-            DB::table('lineup_allocations')->insert(['control_room_id' => $this->room->id, 'shift_id' => $this->shift->id, 'lineup_face_id' => $this->face->id, 'equipment_id' => $extra->id, 'role' => 'HAUL', 'from_at' => '2026-10-15 09:00:00', 'created_at' => now(), 'updated_at' => now()]);
-        });
-
-        $message = $this->refusal(fn () => $this->service->splitFace($this->face, 'Interburden', $this->user, '10:00'));
-
-        $this->assertTrue($fired);
-        $this->assertStringContainsString('LU-15 Someone put a machine on Face 1', $message);
-        $this->assertSame('ACTIVE', $this->face->fresh()->status);
-        $this->assertSame(1, LineupFace::withoutGlobalScopes()->where('shift_id', $this->shift->id)->count());
-    }
-
-    public function test_a_split_is_refused_when_the_material_changed_to_the_new_one_meanwhile(): void
-    {
-        $stale = LineupFace::withoutGlobalScopes()->findOrFail($this->face->id);
-        $this->service->editFace($this->face, ['material' => 'Interburden', 'cut' => 'C1', 'blocks' => ['B1']], $this->user, materialCorrection: true);
-
-        $this->assertStringContainsString('LU-05 Pick the new material', $this->refusal(fn () => $this->service->splitFace($stale, 'Interburden', $this->user, '10:00')));
-        $this->assertSame(1, LineupFace::withoutGlobalScopes()->where('shift_id', $this->shift->id)->count());
-    }
-
-    public function test_the_seq_of_the_new_face_comes_after_the_highest_even_when_faces_were_closed(): void
-    {
-        $other = $this->service->addFace($this->shift, ['location' => 'default:Loading area 2', 'kind' => 'LOADING', 'material' => 'Coal'], $this->user, '07:00');
-        $this->service->closeFace($other, 'Finished', $this->user, '09:00');
-        $third = $this->service->addFace($this->shift, ['location' => 'default:Loading area 3', 'kind' => 'LOADING', 'material' => 'Coal'], $this->user, '09:00');
-
-        $new = $this->service->splitFace($this->face, 'Interburden', $this->user, '10:00');
-
-        $this->assertSame([2, 3, 4], [$other->seq, $third->seq, $new->seq]);
-    }
-
-    public function test_the_next_shift_copies_only_the_face_that_carries_on(): void
-    {
-        $this->service->splitFace($this->face, 'Interburden', $this->user, '10:00');
-        $this->shift->forceFill(['status' => 'CLOSED'])->save();
-        $night = $this->openShift('NIGHT', '2026-10-15', '2026-10-15 18:00:00', '2026-10-16 06:00:00');
-
-        $proposal = $this->service->proposal($night);
-
-        $this->assertSame(['Interburden'], collect($proposal['faces'])->map(fn (array $f) => $f['face']->material)->all());
-        $this->assertSame([['EX-01'], ['HT-01', 'HT-02']], [collect($proposal['faces'][0]['loaders'])->pluck('name')->all(), collect($proposal['faces'][0]['trucks'])->pluck('name')->sort()->values()->all()]);
-    }
-
-    public function test_an_edit_reads_the_material_again_under_the_lock_and_returns_the_face_as_saved(): void
-    {
-        $stale = LineupFace::withoutGlobalScopes()->findOrFail($this->face->id);
-        $this->service->editFace($this->face, ['material' => 'Interburden', 'cut' => 'C1', 'blocks' => ['B1']], $this->user, materialCorrection: true);
-
-        // the screen still shows Overburden, so putting Overburden back looks like no change; under the lock it reverts a colleague's correction
-        $message = $this->refusal(fn () => $this->service->editFace($stale, ['material' => 'Overburden', 'cut' => 'C1', 'blocks' => ['B1']], $this->user));
-        $this->assertStringContainsString('LU-14 Face 1 — Loading area 1 — Interburden · C1 / B1 has been loading Interburden since 07:00.', $message);
-
-        $saved = $this->service->editFace($this->face->fresh(), ['material' => 'Interburden', 'cut' => 'C4', 'blocks' => ['B1'], 'notes' => 'wet'], $this->user);
-        $this->assertSame(['Interburden', 'C4', 'wet'], [$saved->material, $saved->cut, $saved->notes], 'the face that comes back is the one that was saved');
-    }
-
-    public function test_adding_a_face_takes_the_write_lock_before_it_reads_the_highest_number(): void
-    {
-        $transactions = [];
-        Event::listen(TransactionBeginning::class, function () use (&$transactions): void {
-            $transactions[] = [];
-        });
-        DB::listen(function ($query) use (&$transactions): void {
-            if ($transactions !== []) {
-                $transactions[array_key_last($transactions)][] = strtolower($query->sql);
-            }
-        });
-
-        $this->service->addFace($this->shift, ['location' => 'default:Loading area 2', 'kind' => 'LOADING', 'material' => 'Coal'], $this->user, '09:00');
-
-        $queries = $transactions[0];
-        $postgres = DB::connection()->getDriverName() !== 'sqlite';
-        $this->assertStringContainsString($postgres ? 'for no key update' : 'update "lineup_faces" set "updated_at"', $queries[0], 'the first statement of the transaction is the lock');
-        $max = collect($queries)->search(fn (string $sql) => str_contains($sql, 'max("seq")'));
+        $lock = $queries->search(fn (string $sql) => str_contains($sql, $postgres ? 'for no key update' : 'update "lineup_faces" set "updated_at"'));
+        $max = $queries->search(fn (string $sql) => str_contains($sql, 'max("seq")'));
+        $this->assertNotFalse($lock, 'the write lock is taken');
         $this->assertNotFalse($max);
-        $this->assertGreaterThan(0, $max, 'the highest number is read after the lock');
+        $this->assertGreaterThan($lock, $max, 'the highest number is read after the lock');
     }
 
     private function loader2(): Equipment

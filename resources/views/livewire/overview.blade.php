@@ -15,7 +15,7 @@
             @endif
             <h2 class="ov-head__headline" id="overview-title" data-arrival-headline>{{ $arrival['headline'] }}</h2>
             <p class="ov-head__sub" data-arrival-welcome>{{ $arrival['welcome'] }} {{ $arrival['place'] }}</p>
-            @if($room !== null)<p class="ov-head__sub ov-head__state ov-head__state--{{ $arrival['level'] }}" data-arrival-state>{{ $arrival['state'] }}</p>@endif
+            @if($room !== null)<p class="ov-head__sub ov-head__state ov-head__state--{{ $arrival['level'] }}" role="status" aria-live="polite" data-arrival-state>{{ $arrival['state'] }}</p>@endif
             @if($room !== null)
             <p class="ov-head__sub">Dot.Mines {{ $connection ? 'synced '.Format::age($connection->last_success_at) : 'not connected' }}@if($lineup) · line-up <span class="dot-badge dot-badge--{{ $lineup->isConfirmed() ? 'ok' : 'warn' }}">{{ $lineup->exists ? $lineup->status : 'NOT STARTED' }}</span> <span class="ov-mono">{{ str_pad((string) $lineupSummary['placed'], 2, '0', STR_PAD_LEFT) }}</span> placed · <span class="ov-mono">{{ str_pad((string) $lineupSummary['free'], 2, '0', STR_PAD_LEFT) }}</span> free · <span class="ov-mono">{{ str_pad((string) $lineupSummary['down'], 2, '0', STR_PAD_LEFT) }}</span> down @endif</p>
             @if($rooms->count() > 1)

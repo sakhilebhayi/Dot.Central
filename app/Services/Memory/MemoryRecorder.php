@@ -12,6 +12,7 @@ use App\Models\Operator;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
  * The only way a record reaches Dot.Memory: into the local outbox in the
@@ -40,7 +41,12 @@ class MemoryRecorder
             }
         }
 
-        $row = MemoryOutboxRow::create(['team_id' => $teamId, 'stage' => $stage, 'event_id' => $eventId, 'payload' => $payload]);
+        try {
+            $row = MemoryOutboxRow::create(['team_id' => $teamId, 'stage' => $stage, 'event_id' => $eventId, 'payload' => $payload]);
+        } catch (UniqueConstraintViolationException) {
+            // EA-5 (F-05): a simultaneous recording of the same event won the unique index; this is a repeat of it.
+            return MemoryOutboxRow::where('team_id', $teamId)->where('event_id', $eventId)->first();
+        }
 
         FlushMemoryOutbox::dispatch($teamId)->afterCommit();
 

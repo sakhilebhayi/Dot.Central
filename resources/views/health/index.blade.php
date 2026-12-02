@@ -124,7 +124,7 @@
                         <div class="dot-msg dot-msg--warning" style="margin:0.75rem 1.25rem;"><div class="dot-msg__title">Last error</div><div>{{ $connection->last_error }}</div></div>
                     @endif
 
-                    <div class="dot-table-wrap">
+                    <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                         <table class="dot-ledger">
                             <thead><tr><th>Started</th><th>Trigger</th><th>Status</th><th class="num">Machines</th><th class="num">Upserted</th><th class="num">Retired</th><th class="num">Alerts</th><th>Took</th><th>Error</th></tr></thead>
                             <tbody>

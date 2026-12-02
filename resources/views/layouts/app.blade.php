@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Dot.Central</title>
+    <title>{{ \App\Support\PageTitle::for(request()->route()?->getName(), $title ?? null) }}</title>
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
@@ -147,8 +147,8 @@
             </a>
             @endif
                 <button type="button" class="nav-item nav-item--button nav-theme" data-theme-toggle title="Switch to day">
-                    <span class="material-symbols-rounded nav-icon theme-icon-night">light_mode</span>
-                    <span class="material-symbols-rounded nav-icon theme-icon-day">dark_mode</span>
+                    <span class="material-symbols-rounded nav-icon theme-icon-night" aria-hidden="true">light_mode</span>
+                    <span class="material-symbols-rounded nav-icon theme-icon-day" aria-hidden="true">dark_mode</span>
                     <span data-theme-label>Switch to day</span>
                 </button>
             </div>

@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Log;
 
 class AgentChatService
 {
+    /** Most messages sent to the model per turn. */
+    public const HISTORY_LIMIT = 30;
+
     private string $apiKey;
 
     public function __construct()
@@ -59,11 +62,20 @@ class AgentChatService
 
         $systemPrompt = $this->buildSystemPrompt($agent, $userMessage);
 
+        // EA-5 (P-06): the last HISTORY_LIMIT messages, not the whole conversation every turn (cost and latency grow with it).
+        // A trimmed history must open with the person's message, so a leading answer is dropped.
         $history = $conversation->messages()
-            ->orderBy('created_at')
+            ->orderByDesc('id')
+            ->limit(self::HISTORY_LIMIT)
             ->get()
+            ->reverse()
+            ->values()
             ->map(fn ($m) => ['role' => $m->role, 'content' => $m->content])
-            ->toArray();
+            ->all();
+
+        while ($history !== [] && $history[0]['role'] !== 'user') {
+            array_shift($history);
+        }
 
         $result = $this->streamAnthropic([
             'model' => $agent->model,

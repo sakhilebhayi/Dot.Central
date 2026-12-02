@@ -11,7 +11,7 @@
         </div>
         @include('shifts._strip')
         <div class="dot-panel dot-panel--flush">
-            <div class="dot-table-wrap">
+            <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                 <table class="dot-ledger">
                     <thead><tr><th>Unit</th><th>State</th><th class="num">Opening h</th><th>as of</th><th class="num">Closing h</th><th>as of</th><th class="num">Run h</th><th class="num">Variance</th><th class="num">Idle h</th><th class="num">Loads</th><th class="num">Stoppage</th><th>Flags</th></tr></thead>
                     <tbody>

@@ -20,7 +20,7 @@
         </div>
         @if (session('status'))<div class="dot-msg dot-msg--ok" role="status"><div class="dot-msg__title">{{ session('status') }}</div></div>@endif
         <div class="dot-panel dot-panel--flush">
-            <div class="dot-table-wrap">
+            <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                 <table class="dot-ledger">
                     <thead><tr><th>Shift</th><th>Window</th><th>Status</th><th class="num">Run h</th><th class="num">Loads</th><th class="num">Production</th><th>Handover</th><th></th></tr></thead>
                     <tbody>

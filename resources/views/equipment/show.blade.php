@@ -27,7 +27,7 @@
         <div class="dot-panels dot-panels--split">
             <div class="dot-panel dot-panel--flush">
                 <div class="dot-panel__head"><h2 class="dot-panel__title">Engine-hour readings</h2><span class="dot-panel__action" style="color:var(--text-faint);">{{ $readings->count() }} kept</span></div>
-                <div class="dot-table-wrap">
+                <div class="dot-table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways when narrow">
                     <table class="dot-ledger">
                         <thead><tr><th>Recorded (provider)</th><th class="num">Hours</th><th class="num">Idle h</th><th class="num">Loads</th><th>Engine</th><th>Source</th></tr></thead>
                         <tbody>
