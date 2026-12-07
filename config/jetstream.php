@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use Laravel\Jetstream\Features;
 use Laravel\Jetstream\Http\Middleware\AuthenticateSession;
 
@@ -31,7 +32,7 @@ return [
     */
 
     // R-50: Jetstream's signed-in pages (team settings, API tokens) honour the company's entitlement too.
-    'middleware' => ['web', EnsureCompanyEntitled::class],
+    'middleware' => ['web', FollowBusinessContext::class, EnsureCompanyEntitled::class],
 
     'auth_session' => AuthenticateSession::class,
 

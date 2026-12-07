@@ -35,7 +35,7 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureCompanyEntitled
 {
     /** Routes inside the checked groups that must keep working for a person whose company is refused. */
-    private const EXEMPT = [
+    public const EXEMPT = [
         'current-team.update', // switching to another company
         'profile.show',        // the person's own account
         'terms.show', 'policy.show', 'team-invitations.accept',

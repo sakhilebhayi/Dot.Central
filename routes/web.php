@@ -28,6 +28,7 @@ use App\Http\Controllers\ShiftPagesController;
 use App\Http\Controllers\StaleSessionProposalController;
 use App\Http\Middleware\AuthenticateGuardian;
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Livewire\FleetBoard;
 use App\Livewire\Lineup;
 use App\Livewire\Overview;
@@ -90,6 +91,9 @@ Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
     'verified',
+    // R-81: first, the person's companies follow InfoDot during the session (does nothing unless DOTCONNECT_ENABLED), so
+    // the company check below reads a membership the person still has. On this group only, never in the web group.
+    FollowBusinessContext::class,
     // R-50: the company being worked in must still hold Dot.Central. Mines webhook, Guardian report, health and
     // scheduler probes, sign-in and the public pages are all outside this group on purpose.
     EnsureCompanyEntitled::class,

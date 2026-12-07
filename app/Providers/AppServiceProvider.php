@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Listeners\AuditAccessChanges;
 use App\Models\Agent;
 use App\Models\AgentKnowledge;
@@ -57,7 +58,9 @@ class AppServiceProvider extends ServiceProvider
         EssentialCron::listen();
 
         // R-50: Livewire updates from a page in the signed-in area carry that page's entitlement check with them.
-        Livewire::addPersistentMiddleware([EnsureCompanyEntitled::class]);
+        // R-81: and, ahead of it, the follow of the person's companies (does nothing unless DOTCONNECT_ENABLED). A page
+        // without them carries neither.
+        Livewire::addPersistentMiddleware([FollowBusinessContext::class, EnsureCompanyEntitled::class]);
 
         // Integration health is readable by supervisors and above; only
         // administrators act on it (docs/dot-central/07-security-and-permissions.md).
