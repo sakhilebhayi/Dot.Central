@@ -398,7 +398,6 @@
     --dsr-text: var(--text);
     --dsr-text-2: var(--text-muted);
     --dsr-text-3: var(--text-quiet);
-    --dsr-focus-ring: var(--signal);
 }
 .dh {
     --dh-bg: var(--panel-sunken);

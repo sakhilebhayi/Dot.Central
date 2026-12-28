@@ -65,6 +65,32 @@ class HeaderShellTest extends TestCase
         $this->assertStringContainsString('class="dh-signout"', $html, 'sign out is in the account menu');
     }
 
+    /**
+     * Owner, 2026-12-15: every search box looks like the header's search pill. Since dot-ui 0.7.0 the in-page filter
+     * (the Dot Apps switcher's, and any a page adds) is that pill without the arrow, and no view writes a search input of its own.
+     */
+    public function test_every_in_page_search_box_is_the_header_pill(): void
+    {
+        $this->assertStringStartsWith('0.7.', (string) file(base_path('dot-ui/VERSION'))[1]);
+
+        $css = (string) file_get_contents(public_path('dot-ui/css/dot-search.css'));
+        $this->assertMatchesRegularExpression('/\.dsr-filter\s*\{[^}]*height:\s*var\(--dsr-h\)[^}]*border-radius:\s*var\(--dsr-radius\)/s', $css);
+
+        $plain = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path('views'))) as $file) {
+            if (! str_ends_with($file->getPathname(), '.blade.php') || str_contains($file->getPathname(), '/components/dot/')) {
+                continue;
+            }
+            preg_match_all('/<input\b[^>]*>/s', (string) file_get_contents($file->getPathname()), $inputs);
+            foreach ($inputs[0] as $input) {
+                if (str_contains($input, 'type="search"') && ! str_contains($input, 'dsr-filter')) {
+                    $plain[] = $file->getFilename();
+                }
+            }
+        }
+        $this->assertSame([], $plain, 'a search box that is not the pill: use <x-dot.filter-search> or <x-dot.search>');
+    }
+
     public function test_the_search_is_in_the_header_on_every_kind_of_page(): void
     {
         $user = $this->owner();
