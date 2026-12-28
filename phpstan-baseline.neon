@@ -85,6 +85,24 @@ parameters:
 			path: app/Http/Controllers/ControlRoomController.php
 
 		-
+			message: '#^Access to an undefined property Illuminate\\Contracts\\Auth\\Authenticatable\:\:\$currentTeam\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Listeners/AuditAccessChanges.php
+
+		-
+			message: '#^Parameter \#2 \$subject of method App\\Services\\Audits\:\:record\(\) expects Illuminate\\Database\\Eloquent\\Model\|null, Illuminate\\Contracts\\Auth\\Authenticatable given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Listeners/AuditAccessChanges.php
+
+		-
+			message: '#^Parameter \$actor of method App\\Services\\Audits\:\:record\(\) expects App\\Models\\User\|null, Illuminate\\Contracts\\Auth\\Authenticatable given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Listeners/AuditAccessChanges.php
+
+		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 1
@@ -247,13 +265,37 @@ parameters:
 			path: app/Services/Audits.php
 
 		-
-			message: '#^Method App\\Services\\Lineup\\LineupService\:\:pool\(\) should return Illuminate\\Support\\Collection\<int, array\{equipment\: App\\Models\\Equipment, role_class\: string, state\: string, placements\: Illuminate\\Support\\Collection\<int, App\\Models\\LineupAllocation\>, placement\: App\\Models\\LineupAllocation\|null, standby\: App\\Models\\LineupStandby\|null, down\: array\{cause\: string, since\: Illuminate\\Support\\Carbon\|null\}\|null, assignment\: App\\Models\\ShiftOperatorAssignment\|null, \.\.\.\}\> but returns Illuminate\\Support\\Collection\<int, array\{equipment\: App\\Models\\Equipment, role_class\: string, state\: string, placements\: Illuminate\\Support\\Collection\<int, App\\Models\\LineupAllocation\>, placement\: App\\Models\\LineupAllocation\|null, standby\: App\\Models\\LineupStandby\|null, down\: array\{cause\: string, since\: Illuminate\\Support\\Carbon\|null\}\|null, assignment\: App\\Models\\ShiftOperatorAssignment\|null, \.\.\.\}\>\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Services/Lineup/LineupService.php
-
-		-
 			message: '#^Offset ''deleted'' on array\{version\: int, server_time\: string, changes\: array\<string, list\<array\<string, mixed\>\>\>, deleted\: list\<array\<string, mixed\>\>, has_more\: bool\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
 			path: app/Services/Mines/MinesSynchroniser.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: App\\Support\\Search\\SearchHit, Closure\(App\\Models\\Agent\)\: App\\Support\\Search\\SearchHit given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/Search/CentralSearch.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: App\\Support\\Search\\SearchHit, Closure\(App\\Models\\Alert\)\: App\\Support\\Search\\SearchHit given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/Search/CentralSearch.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: App\\Support\\Search\\SearchHit, Closure\(App\\Models\\Equipment\)\: App\\Support\\Search\\SearchHit given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/Search/CentralSearch.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: App\\Support\\Search\\SearchHit, Closure\(App\\Models\\OperationalException\)\: App\\Support\\Search\\SearchHit given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/Search/CentralSearch.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: App\\Support\\Search\\SearchHit, Closure\(App\\Models\\Operator\)\: App\\Support\\Search\\SearchHit given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Support/Search/CentralSearch.php
