@@ -1,4 +1,4 @@
-_Last updated: 6 August 2026_
+_DRAFT for the owner's approval. Not in force until approved and the date below is set. Last updated: [DATE]_
 
 This Privacy Policy explains how **BluePin Inc** ("BluePin", "we", "us", "our"), the company responsible for Dot.Central, collects, uses, stores, and shares personal information when you use Dot.Central and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
 
@@ -11,7 +11,9 @@ BluePin Inc is the responsible party for the personal information Dot.Central pr
 - **Account information** — your name, email address, and password (stored as a salted hash, never in plain text), via your Dot Ecosystem account.
 - **Team information** — the team you belong to, since Dot.Central's agents, dispatch data, and conversations are scoped to a team.
 - **AI agent conversations** — the messages you send to and receive from agents you build or use on Dot.Central, and usage tracking for those conversations.
-- **Dispatch and control-room data** — if your team uses the mining-dispatch scaffold, control rooms, dispatch decisions, alerts, and operator sessions your team records.
+- **Dispatch and control-room data** — control rooms, shifts, line-ups, dispatch decisions, alerts, approvals and operator sessions your team records, and the audit trail of who did what and when.
+- **Operator (employee) information** — for the people who run machines at your site: their name and the identifiers Dot.Mines holds for them, such as an employee number and a tag or card number, the machine they were assigned to and the hours they worked. Your employer (the company that uses Dot.Central) decides what is recorded; Dot.Central shows it to the people in that company who need it to run the shift.
+- **Operational data from Dot.Mines** — machine status, telemetry, production and hour readings, and alerts, received from your company's Dot.Mines account.
 - **Technical information** — IP address, browser and device information, and session activity, collected automatically for security and to keep you signed in.
 
 ## 3. Why we process your information
@@ -24,9 +26,15 @@ We process personal information to:
 - operate the dispatch/control-room tools your team uses; and
 - keep Dot.Central secure, and respond when you contact us.
 
-## 4. AI processing
+## 4. AI processing and transfers outside South Africa
 
-Dot.Central's agents are powered by Anthropic Claude. Messages you send to an agent are sent to Claude to generate a response; Anthropic processes that data under its own terms, and we do not enable model training on your conversations.
+Dot.Central's agents are powered by Anthropic Claude. Messages you send to an agent, and the knowledge you attach to it, are sent to Anthropic to generate a response. Anthropic processes that data on servers outside South Africa [OWNER TO CONFIRM: country and the agreement in place]. This is a transfer of personal information to a third party in a foreign country under section 72 of POPIA, and it happens only to give you the answer you asked for. We do not enable model training on your conversations. Do not put personal information in an agent conversation that you do not need to.
+
+## 4A. Other Dot platforms we exchange data with
+
+- **Dot.Mines** (your company's mine-operations platform): Dot.Central reads machine, production and alert data from it and, when a person chooses to, sends an acknowledgement or resolution back.
+- **Dot.Memory** (the ecosystem's institutional memory): Dot.Central sends it records of operational decisions and incidents (what happened, when, and who decided) so your company's history can be kept. [OWNER TO CONFIRM: what Dot.Memory holds and for how long.]
+- **InfoDot** (sign-in and company records): provides your sign-in and your role in your company.
 
 ## 5. Ecosystem single sign-on
 
@@ -38,7 +46,20 @@ Dot.Central uses a small number of strictly necessary cookies to keep you signed
 
 ## 7. How long we keep your information
 
-We keep your account and team data for as long as your account is active. Agent conversations and dispatch records are retained for as long as your team keeps them. If you delete your account, we remove your personal account information within a reasonable period.
+We keep your account and your company's records for as long as the company uses Dot.Central. Some records that only grow are removed automatically after a set time [OWNER TO CONFIRM each period before it is switched on]:
+
+| Record | Kept for |
+| --- | --- |
+| Machine metric readings | [90 days] |
+| Dot.Mines synchronisation runs | [90 days] |
+| Webhook deliveries from Dot.Mines | [30 days] |
+| Notifications you have read | [180 days] |
+| Agent usage records | [365 days] |
+| Audit trail (who did what, with the IP address) | [OWNER TO CONFIRM; the IP address is removed after a period and entries are removed after three years] |
+
+Shifts, line-ups, approvals and the audit trail are the company's operational record and are kept with the company, not with you.
+
+**If you delete your account** (Profile, Delete Account, or by asking us), you are removed from Dot.Central and the records you made for your company stay with the company with your name taken off. If you own a company here, you must hand it to someone else first, because deleting it would delete everyone else's work. Your InfoDot account is separate: manage or delete that in InfoDot.
 
 ## 8. How we protect your information
 
