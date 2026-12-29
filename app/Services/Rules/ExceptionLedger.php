@@ -45,12 +45,13 @@ final class ExceptionLedger
             if (in_array($existing->status, ['OPEN', 'EXPLAINED'], true)) {
                 // EA-8 (P-3): "seen again" with nothing else changed is a quiet column update, not a model save: every save wrote one
                 // append-only audit row, which at 436 open exceptions a run was about 125,000 rows a day that can never be pruned.
+                // A message that only moved from "55 min ago" to "60 min ago" is nothing else: people see the new one, the audit log does not.
                 $existing->forceFill($attributes);
 
-                if ($existing->isDirty()) {
-                    $existing->forceFill(['last_seen_at' => now()])->save();
+                if ($this->onlyTimePassed($existing)) {
+                    OperationalException::withoutGlobalScopes()->whereKey($existing->id)->toBase()->update(['message' => $existing->message, 'last_seen_at' => now()]);
                 } else {
-                    OperationalException::withoutGlobalScopes()->whereKey($existing->id)->toBase()->update(['last_seen_at' => now()]);
+                    $existing->forceFill(['last_seen_at' => now()])->save();
                 }
 
                 continue;
@@ -86,5 +87,14 @@ final class ExceptionLedger
                 $exception->events()->create(['action' => 'resolved', 'comment' => 'system']);
             });
         }
+    }
+
+    /** Nothing changed, or only how long ago the message says something was. Any other word or number in it still counts as a change. */
+    private function onlyTimePassed(OperationalException $exception): bool
+    {
+        $withoutAge = fn (?string $message): ?string => $message === null ? null : preg_replace('/\b\d+(\.\d+)? [a-z]+ ago\b/', '# ago', $message);
+
+        return array_diff(array_keys($exception->getDirty()), ['message']) === []
+            && $withoutAge($exception->message) === $withoutAge($exception->getOriginal('message'));
     }
 }
