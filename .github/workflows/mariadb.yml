@@ -201,3 +201,57 @@ jobs:
           echo "RESTORED: $(grep -c '^CREATE TABLE' after.txt) tables and $(grep -c '^INSERT INTO' after.txt) rows the same, $(cat keys-after.txt) references"
           php artisan migrate:status --pending
           php artisan tinker --execute 'echo "The application reads ", App\Models\User::count(), " people", PHP_EOL;'
+
+  full-size:
+    name: Move a large database
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SOURCE: ${{ github.workspace }}/database/database.sqlite
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+          extensions: mbstring, intl, sqlite3, pdo_sqlite, pdo_mysql, bcmath, gd, zip, xml, fileinfo, curl, exif, sodium, pcntl, posix
+      - name: Start MariaDB with the live server's defaults
+        run: |
+          docker run -d --name mariadb -p 3306:3306 -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_ROOT_HOST=% -e TZ=Europe/London mariadb:11.4 \
+            --character-set-server=latin1 --collation-server=latin1_swedish_ci --sql-mode=NO_ENGINE_SUBSTITUTION --innodb-buffer-pool-size=478M
+          for _ in $(seq 1 60); do docker exec mariadb mariadb -h127.0.0.1 -uroot -e 'select 1' >/dev/null 2>&1 && break; sleep 1; done
+          docker exec mariadb mariadb -h127.0.0.1 -uroot -e "create database dotcentral"
+      # The runner's own tool is Oracle's and cannot read MariaDB. The live server has mariadb-dump 11.4, so the backup is made with that here too.
+      - name: The live server's dump tool
+        run: |
+          printf '#!/bin/sh\nexec docker run --rm --network host -v /home:/home -v /tmp:/tmp mariadb:11.4 mariadb-dump "$@"\n' | sudo tee /usr/local/bin/mariadb-dump
+          sudo chmod 755 /usr/local/bin/mariadb-dump
+          mariadb-dump --version
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: A large SQLite database with made-up rows
+        run: |
+          sed -e 's|^DB_CONNECTION=.*|DB_CONNECTION=sqlite|' -e "s|^DB_DATABASE=.*|DB_DATABASE=$SOURCE|" .env.example > .env
+          php artisan key:generate
+          touch "$SOURCE"
+          php artisan migrate --force > /dev/null
+          ROUNDS=1 APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE="$SOURCE" php tests/Fixtures/central-race.php > /dev/null || true
+          php tests/Fixtures/fill-empty-tables.php "$SOURCE"
+          php tests/Fixtures/many-rows.php "$SOURCE"
+          ls -la "$SOURCE"; sha256sum "$SOURCE" > before.sum
+      - name: Copy and compare in 512 MB of memory
+        run: |
+          DB_CONNECTION=mysql DB_DATABASE=dotcentral php artisan migrate --force > /dev/null
+          DB_DATABASE=dotcentral /usr/bin/time -v php -d memory_limit=512M scripts/database/copy-sqlite-to-mariadb.php 2> took.txt | tail -8
+          grep -E 'STOPPED|Fatal|Elapsed|Maximum resident' took.txt
+          sha256sum -c before.sum
+      - name: The backup takes it, and the audit pages stay quick
+        env:
+          DB_CONNECTION: mysql
+          DB_DATABASE: dotcentral
+        run: |
+          time php -d memory_limit=512M artisan central:backup-database --label=predeploy --keep=2 --check
+          ls -la storage/backups
+          echo "== on SQLite, as today"; DB_CONNECTION=sqlite DB_DATABASE="$SOURCE" php -d memory_limit=512M tests/Fixtures/audit-page-speed.php || true
+          echo "== on MariaDB"; php -d memory_limit=512M tests/Fixtures/audit-page-speed.php

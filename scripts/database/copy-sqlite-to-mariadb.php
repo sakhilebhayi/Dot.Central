@@ -13,6 +13,8 @@
  * Left behind on purpose: the cache and its locks. The target must be empty: a table with rows stops the copy before anything is written.
  */
 
+use Pdo\Mysql;
+
 const LEFT_BEHIND = ['cache', 'cache_locks'];
 const BATCH = 200;
 
@@ -78,7 +80,6 @@ foreach ($tables as $table) {
 }
 
 if (! in_array('--verify', $argv, true)) {
-    $new = (int) $maria->query('select count(*) from users')->fetchColumn() === 0;
     foreach ($tables as $table) {
         if ($table !== 'migrations' && (int) $maria->query('select count(*) from '.quoted($table))->fetchColumn() > 0) {
             stop("{$table} in the target already has rows");
@@ -121,6 +122,8 @@ if (! in_array('--verify', $argv, true)) {
     $maria->exec('SET SESSION foreign_key_checks = 1');
 }
 
+// One row at a time from here: the audit log alone would not fit in the memory a script may use.
+$maria->setAttribute(Mysql::ATTR_USE_BUFFERED_QUERY, false);
 $wrong = [];
 $total = 0;
 foreach ($tables as $table) {
@@ -150,6 +153,7 @@ foreach ($tables as $table) {
     }
 }
 
+$maria->setAttribute(Mysql::ATTR_USE_BUFFERED_QUERY, true);
 $keys = $maria->prepare('select constraint_name k, table_name t, column_name c, referenced_table_name rt, referenced_column_name rc from information_schema.key_column_usage where table_schema = ? and referenced_table_name is not null order by table_name, constraint_name, ordinal_position');
 $keys->execute([$name]);
 $references = [];
