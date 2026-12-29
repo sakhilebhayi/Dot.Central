@@ -95,7 +95,7 @@ class ScanStaleSessions extends Command
             StaleSessionProposal::create([
                 'operator_session_id' => $session->id,
                 'control_room_id' => $controlRoom->id,
-                'hours_silent' => $hoursSilent,
+                'hours_silent' => (int) floor($hoursSilent),
                 'status' => 'pending',
             ]);
         }
