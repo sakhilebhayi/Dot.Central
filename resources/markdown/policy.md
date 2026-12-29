@@ -8,10 +8,12 @@ BluePin Media is the responsible party for the personal information Dot.Central 
 
 ## 2. What we collect
 
-- **Account information** — your name, email address, and password (stored as a salted hash, never in plain text), via your Dot Ecosystem account.
+- **Account information** — your name and email address, from your InfoDot account. You sign in through InfoDot.
 - **Team information** — the team you belong to, since Dot.Central's agents, dispatch data, and conversations are scoped to a team.
 - **AI agent conversations** — the messages you send to and receive from agents you build or use on Dot.Central, and usage tracking for those conversations.
-- **Dispatch and control-room data** — if your team uses the mining-dispatch scaffold, control rooms, dispatch decisions, alerts, and operator sessions your team records.
+- **Control-room data:** control rooms, shifts, line-ups, decisions, alerts, approvals and operator sessions your team records, and a log of who did what and when.
+- **Information about operators:** the name of each person who runs a machine at your site, identifiers such as an employee or card number, the machine they were given and the hours they worked. Your employer, the company that uses Dot.Central, decides what is recorded. The people in that company who run the shift can see it.
+- **Data from Dot.Mines:** machine status, production and hour readings, and alerts from your company's Dot.Mines account.
 - **Technical information** — IP address, browser and device information, and session activity, collected automatically for security and to keep you signed in.
 
 ## 3. Why we process your information
@@ -20,31 +22,39 @@ We process personal information to:
 
 - create and maintain your account, and authenticate you when you sign in;
 - let you sign in once and move between connected Dot Ecosystem platforms without re-entering your credentials;
-- run the agents you configure, including routing conversations to Claude and tracking usage;
+- run the agents you configure, and track their usage;
 - operate the dispatch/control-room tools your team uses; and
 - keep Dot.Central secure, and respond when you contact us.
 
 ## 4. AI processing
 
-Dot.Central's agents are powered by Anthropic Claude. Messages you send to an agent are sent to Claude to generate a response; Anthropic processes that data under its own terms, and we do not enable model training on your conversations.
+Dot.Central's agents use a language model from Anthropic. **They are switched off.** No message is sent to an AI provider. We will update this policy before we switch them on, and say what is sent and to which country.
 
 ## 5. Ecosystem single sign-on
 
 When you use another Dot Ecosystem platform to sign in to Dot.Central (or vice versa), a short-lived, single-use authentication token confirms who you are without exposing your password to the connected platform.
 
-## 6. Cookies
+## 6. Other Dot platforms we exchange data with
+
+- **Dot.Mines:** Dot.Central reads machine, production and alert data from it and, when a person chooses to, sends back that an alert was seen or solved.
+- **Dot.Memory:** receives records of decisions and incidents (what happened, when, and who decided), so that your company keeps its history.
+- **InfoDot:** provides your sign-in and your role in your company.
+
+## 7. Cookies
 
 Dot.Central uses a small number of strictly necessary cookies to keep you signed in and to protect your account and forms from cross-site attacks. See our [Cookie Policy](/cookies) for the full list and what each one does.
 
-## 7. How long we keep your information
+## 8. How long we keep your information
 
-We keep your account and team data for as long as your account is active. Agent conversations and dispatch records are retained for as long as your team keeps them. If you delete your account, we remove your personal account information within a reasonable period.
+We keep your company's records for as long as the company uses Dot.Central.
 
-## 8. How we protect your information
+If you delete your account, you are removed from Dot.Central, and the records you made for your company stay with the company. If you own a company here, you must hand it to someone else first.
+
+## 9. How we protect your information
 
 Passwords are hashed, never stored in plain text. Ecosystem sign-on tokens are short-lived and single-use. Every agent, conversation, and dispatch record is scoped to your team. We apply reasonable technical and organisational security measures appropriate to the information we hold.
 
-## 9. Your rights under POPIA
+## 10. Your rights under POPIA
 
 As a data subject under POPIA, you have the right to:
 
@@ -57,14 +67,14 @@ As a data subject under POPIA, you have the right to:
 
 To exercise any of these rights, contact our Information Officer at [privacy@infodot.co.za](mailto:privacy@infodot.co.za).
 
-## 10. Children
+## 11. Children
 
 Dot.Central is not directed at children, and we do not knowingly collect personal information from children without the consent of a parent or guardian as required by POPIA.
 
-## 11. Changes to this policy
+## 12. Changes to this policy
 
 We may update this Privacy Policy from time to time. We'll change the "Last updated" date above when we do, and for material changes we'll take reasonable steps to let you know before they take effect.
 
-## 12. Contact us
+## 13. Contact us
 
 Questions about this Privacy Policy can be sent to [privacy@infodot.co.za](mailto:privacy@infodot.co.za), or via our [Contact page](/contact).
