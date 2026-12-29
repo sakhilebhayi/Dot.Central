@@ -4,7 +4,9 @@ namespace App\Actions\Ecosystem;
 
 use App\Models\Team;
 use App\Models\User;
+use App\Support\Fresh;
 use App\Support\Role;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -48,7 +50,8 @@ class SyncTeamsFromInfoDot
         $refused = $named->filter(fn ($t) => array_key_exists('entitled', $t) && $t['entitled'] !== true);
         $listed = $named->diffKeys($refused);
 
-        DB::transaction(function () use ($user, $named, $refused, $listed, $identity, $followActive, $revoke) {
+        // One sign-in of a person at a time: two screens would both add the same membership.
+        Fresh::of($user, function () use ($user, $named, $refused, $listed, $identity, $followActive, $revoke) {
             foreach ($listed as $uuid => $info) {
                 $this->apply($user, (string) $uuid, $info);
                 $this->forgetCachedTeams($user);
@@ -119,12 +122,17 @@ class SyncTeamsFromInfoDot
                 return;
             }
 
-            $team = Team::forceCreate([
-                'user_id' => $user->id,
-                'name' => (string) ($info['name'] ?? 'Company'),
-                'personal_team' => false,
-                'infodot_team_uuid' => $uuid,
-            ]);
+            try {
+                $team = DB::transaction(fn () => Team::forceCreate([
+                    'user_id' => $user->id,
+                    'name' => (string) ($info['name'] ?? 'Company'),
+                    'personal_team' => false,
+                    'infodot_team_uuid' => $uuid,
+                ]));
+            } catch (UniqueConstraintViolationException) {
+                // A colleague signed in for the first time at the same moment and made it.
+                $team = Team::where('infodot_team_uuid', $uuid)->firstOrFail();
+            }
         } elseif (filled($info['name'] ?? null) && $team->name !== $info['name']) {
             $team->forceFill(['name' => $info['name']])->save();
         }
@@ -138,7 +146,7 @@ class SyncTeamsFromInfoDot
         if ($user->belongsToTeam($team)) {
             $team->users()->updateExistingPivot($user->id, ['role' => $localRole]);
         } else {
-            $team->users()->attach($user->id, ['role' => $localRole]);
+            $team->users()->syncWithoutDetaching([$user->id => ['role' => $localRole]]);
         }
     }
 

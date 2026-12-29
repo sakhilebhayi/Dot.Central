@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -19,6 +20,7 @@ class AgentsTeamIdMigrationTest extends TestCase
 
     public function test_existing_agents_are_backfilled_with_the_first_team(): void
     {
+        RefreshDatabaseState::$migrated = false; // MariaDB saves everything once a table changes, so the next test starts from an empty database
         // Roll back the agent_knowledge tables, then the team_id column.
         Artisan::call('migrate:rollback', ['--path' => 'database/migrations/2026_08_10_000002_create_agent_knowledge_tables.php', '--force' => true]);
         Artisan::call('migrate:rollback', ['--path' => 'database/migrations/2026_08_10_000001_add_team_id_to_agents_table.php', '--force' => true]);

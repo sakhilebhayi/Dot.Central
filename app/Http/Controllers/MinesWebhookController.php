@@ -53,7 +53,10 @@ class MinesWebhookController extends Controller
 
         $delivery = IntegrationWebhookDelivery::where('mines_connection_id', $minesConnection->id)->where('delivery_id', $deliveryId)->first();
 
-        if ($delivery !== null && $delivery->status !== 'retryable') {
+        // One redelivery takes a failed delivery up again; another one at the same moment finds it taken.
+        $free = $delivery === null || IntegrationWebhookDelivery::whereKey($delivery->id)->where('status', 'retryable')->update(['status' => 'received']) === 1;
+
+        if (! $free) {
             return response()->json(['status' => 'ignored', 'reason' => 'duplicate delivery']);
         }
 

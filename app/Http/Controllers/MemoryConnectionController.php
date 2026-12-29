@@ -9,6 +9,7 @@ use App\Services\Audits;
 use App\Services\Memory\Exceptions\MemoryCredentialRejected;
 use App\Services\Memory\Exceptions\MemoryException;
 use App\Services\Memory\MemoryClientFactory;
+use App\Support\Fresh;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -27,8 +28,15 @@ class MemoryConnectionController extends Controller
             'enabled' => ['nullable', 'boolean'],
         ]);
 
-        $connection = MemoryConnection::withoutGlobalScopes()->firstOrNew(['team_id' => $team->id]);
+        // The team is held: two people who save it at the same moment both see what is really stored.
+        Fresh::of($team, fn () => $this->store(MemoryConnection::withoutGlobalScopes()->firstOrNew(['team_id' => $team->id]), $validated));
 
+        return redirect(route('health.index').'#memory')->with('status', 'Dot.Memory connection saved.');
+    }
+
+    /** @param array<string, mixed> $validated */
+    private function store(MemoryConnection $connection, array $validated): void
+    {
         // EA-3 (S-04): the saved token never follows a changed address on its own.
         if ($connection->exists && $connection->api_token !== null && rtrim((string) $connection->base_url, '/') !== rtrim($validated['base_url'], '/') && ($validated['api_token'] ?? '') === '') {
             throw ValidationException::withMessages(['api_token' => 'Enter the API token again: the address changed, and the saved token is never sent to a new address.']);
@@ -39,8 +47,6 @@ class MemoryConnectionController extends Controller
             $attributes['status'] = 'unverified';
         }
         $connection->fill($attributes)->save();
-
-        return redirect(route('health.index').'#memory')->with('status', 'Dot.Memory connection saved.');
     }
 
     public function test(Request $request, MemoryClientFactory $clients): RedirectResponse

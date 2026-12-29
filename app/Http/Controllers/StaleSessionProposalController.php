@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\StaleSessionProposal;
+use App\Support\Fresh;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -19,12 +20,7 @@ class StaleSessionProposalController extends Controller
         $this->authorize('resolve', $staleSessionProposal);
         $controlRoom = $staleSessionProposal->controlRoom;
 
-        $staleSessionProposal->operatorSession->update(['ended_at' => now()]);
-        $staleSessionProposal->update([
-            'status' => 'ended',
-            'resolved_at' => now(),
-            'resolved_by' => $request->user()->id,
-        ]);
+        $this->settle($staleSessionProposal, $request, 'ended');
 
         return redirect()->route('control-rooms.show', $controlRoom);
     }
@@ -34,12 +30,23 @@ class StaleSessionProposalController extends Controller
         $this->authorize('resolve', $staleSessionProposal);
         $controlRoom = $staleSessionProposal->controlRoom;
 
-        $staleSessionProposal->update([
-            'status' => 'dismissed',
-            'resolved_at' => now(),
-            'resolved_by' => $request->user()->id,
-        ]);
+        $this->settle($staleSessionProposal, $request, 'dismissed');
 
         return redirect()->route('control-rooms.show', $controlRoom);
+    }
+
+    /** The first answer counts: a session is not ended by one supervisor after another dismissed the proposal. */
+    private function settle(StaleSessionProposal $proposal, Request $request, string $status): void
+    {
+        Fresh::of($proposal, function () use ($proposal, $request, $status): void {
+            if ($proposal->status !== 'pending') {
+                return;
+            }
+
+            if ($status === 'ended') {
+                $proposal->operatorSession()->whereNull('ended_at')->update(['ended_at' => now()]);
+            }
+            $proposal->update(['status' => $status, 'resolved_at' => now(), 'resolved_by' => $request->user()->id]);
+        });
     }
 }

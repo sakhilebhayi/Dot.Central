@@ -7,8 +7,11 @@ use App\Models\ControlRoom;
 use App\Models\MemoryIncident;
 use App\Models\MemoryOutboxRow;
 use App\Models\MinesConnection;
+use App\Support\Fresh;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Dot.Central's own integration failures, reported to Dot.Memory's ops
@@ -46,19 +49,29 @@ class IncidentReporter
             }
 
             $uid = 'dot-central:'.$teamId.':'.$condition['signature'].':'.$condition['component'].':'.now()->format('Y-m-d');
-            MemoryIncident::create(['team_id' => $teamId, 'incident_uid' => $uid, 'signature' => $condition['signature'], 'component' => $condition['component'], 'severity' => $condition['severity'], 'status' => 'open', 'detected_at' => now()]);
-            $this->recorder->queue($teamId, 'incident', [
-                'event_id' => 'incident:'.$uid.':open',
-                'incident_uid' => $uid,
-                'environment' => app()->environment(),
-                'detection_source' => 'central-health',
-                'signature' => 'dot-central:'.$condition['signature'],
-                'component' => $condition['component'],
-                'severity' => $condition['severity'],
-                'status' => 'open',
-                'detected_at' => now()->toIso8601String(),
-                'record' => $condition['detail'],
-            ]);
+            if (MemoryIncident::where('incident_uid', $uid)->where('status', 'resolved')->exists()) {
+                $uid .= 'T'.now()->format('His'); // back again on the same day: an incident of its own
+            }
+
+            try {
+                DB::transaction(function () use ($teamId, $uid, $condition): void {
+                    MemoryIncident::create(['team_id' => $teamId, 'incident_uid' => $uid, 'signature' => $condition['signature'], 'component' => $condition['component'], 'severity' => $condition['severity'], 'status' => 'open', 'detected_at' => now()]);
+                    $this->recorder->queue($teamId, 'incident', [
+                        'event_id' => 'incident:'.$uid.':open',
+                        'incident_uid' => $uid,
+                        'environment' => app()->environment(),
+                        'detection_source' => 'central-health',
+                        'signature' => 'dot-central:'.$condition['signature'],
+                        'component' => $condition['component'],
+                        'severity' => $condition['severity'],
+                        'status' => 'open',
+                        'detected_at' => now()->toIso8601String(),
+                        'record' => $condition['detail'],
+                    ]);
+                });
+            } catch (UniqueConstraintViolationException) {
+                continue; // another run opened it at the same moment
+            }
             $opened++;
         }
 
@@ -67,14 +80,21 @@ class IncidentReporter
                 continue;
             }
 
-            $incident->forceFill(['status' => 'resolved', 'resolved_at' => now()])->save();
-            $this->recorder->queue($teamId, 'incident_update', [
-                'event_id' => 'incident:'.$incident->incident_uid.':resolved',
-                'incident_uid' => $incident->incident_uid,
-                'status' => 'resolved',
-                'resolved_at' => now()->toIso8601String(),
-            ]);
-            $resolved++;
+            $closed = Fresh::of($incident, function () use ($teamId, $incident): bool {
+                if ($incident->status !== 'open') {
+                    return false;
+                }
+                $incident->forceFill(['status' => 'resolved', 'resolved_at' => now()])->save();
+                $this->recorder->queue($teamId, 'incident_update', [
+                    'event_id' => 'incident:'.$incident->incident_uid.':resolved',
+                    'incident_uid' => $incident->incident_uid,
+                    'status' => 'resolved',
+                    'resolved_at' => now()->toIso8601String(),
+                ]);
+
+                return true;
+            });
+            $resolved += (int) $closed;
         }
 
         return ['opened' => $opened, 'resolved' => $resolved];

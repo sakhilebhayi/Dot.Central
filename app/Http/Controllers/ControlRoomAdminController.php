@@ -9,9 +9,12 @@ use App\Models\Operator;
 use App\Models\ShiftType;
 use App\Services\Audits;
 use App\Support\RoleClass;
+use Closure;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -50,7 +53,7 @@ class ControlRoomAdminController extends Controller
             'starts_at' => ['required', 'date_format:H:i'],
             'ends_at' => ['required', 'date_format:H:i'],
         ]);
-        $controlRoom->shiftTypes()->create($validated + ['crosses_midnight' => $validated['ends_at'] <= $validated['starts_at'], 'sort' => $controlRoom->shiftTypes()->count() + 1]);
+        $this->firstWithThis('code', fn () => $controlRoom->shiftTypes()->create($validated + ['crosses_midnight' => $validated['ends_at'] <= $validated['starts_at'], 'sort' => $controlRoom->shiftTypes()->count() + 1]));
 
         return redirect(route('control-rooms.admin', $controlRoom).'#shifts')->with('status', 'Shift type added.');
     }
@@ -74,7 +77,7 @@ class ControlRoomAdminController extends Controller
             'counts_against_availability' => ['sometimes', 'boolean'],
             'requires_description' => ['sometimes', 'boolean'],
         ]);
-        $controlRoom->downtimeReasons()->create($validated + ['counts_against_availability' => $request->boolean('counts_against_availability'), 'requires_description' => $request->boolean('requires_description')]);
+        $this->firstWithThis('code', fn () => $controlRoom->downtimeReasons()->create($validated + ['counts_against_availability' => $request->boolean('counts_against_availability'), 'requires_description' => $request->boolean('requires_description')]));
 
         return redirect(route('control-rooms.admin', $controlRoom).'#reasons')->with('status', 'Reason added.');
     }
@@ -98,7 +101,7 @@ class ControlRoomAdminController extends Controller
             'preferred_name' => ['nullable', 'string', 'max:64'],
             'tag_id' => ['nullable', 'string', 'max:64'],
         ]);
-        $controlRoom->operators()->create($validated);
+        $this->firstWithThis('employee_number', fn () => $controlRoom->operators()->create($validated));
 
         return redirect(route('control-rooms.admin', $controlRoom).'#operators')->with('status', 'Operator added.');
     }
@@ -151,5 +154,15 @@ class ControlRoomAdminController extends Controller
         }
 
         return redirect(route('control-rooms.admin', $controlRoom).'#thresholds')->with('status', $changes === [] ? 'No threshold changed.' : count($changes).' threshold(s) updated.');
+    }
+
+    /** Somebody saved the same code after the form was checked: it answers as the check would have. */
+    private function firstWithThis(string $field, Closure $create): void
+    {
+        try {
+            $create();
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages([$field => __('validation.unique', ['attribute' => str_replace('_', ' ', $field)])]);
+        }
     }
 }

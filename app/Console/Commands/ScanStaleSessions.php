@@ -3,9 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Models\Alert;
+use App\Models\ControlRoom;
 use App\Models\OperatorSession;
 use App\Models\StaleSessionProposal;
 use App\Services\AlertNotifier;
+use App\Support\Fresh;
 use Illuminate\Console\Command;
 
 class ScanStaleSessions extends Command
@@ -22,7 +24,7 @@ class ScanStaleSessions extends Command
 
     public function handle(): int
     {
-        $activeSessions = OperatorSession::whereNull('ended_at')->with('controlRoom')->get();
+        $activeSessions = OperatorSession::whereNull('ended_at')->get();
         $processed = 0;
 
         foreach ($activeSessions as $session) {
@@ -41,7 +43,7 @@ class ScanStaleSessions extends Command
 
     private function evaluate(OperatorSession $session): void
     {
-        $controlRoom = $session->controlRoom;
+        $controlRoom = ControlRoom::query()->findOrFail($session->control_room_id);
 
         $lastDecidedAt = $controlRoom->dispatchDecisions()->max('decided_at');
         $sinceActivity = $lastDecidedAt ? max($session->started_at, $lastDecidedAt) : $session->started_at;
@@ -55,24 +57,34 @@ class ScanStaleSessions extends Command
             return;
         }
 
+        // One scan at a time per room, so a scan that overlaps another raises nothing twice.
+        $alert = Fresh::of($controlRoom, fn (): ?Alert => $this->record($session, $controlRoom, $hoursSilent));
+
+        if ($alert !== null) {
+            app(AlertNotifier::class)->raised($alert);
+        }
+    }
+
+    private function record(OperatorSession $session, ControlRoom $controlRoom, float $hoursSilent): ?Alert
+    {
+        $alert = null;
         $alreadyAlerted = Alert::where('control_room_id', $controlRoom->id)
             ->where('title', self::ALERT_TITLE)
             ->whereNull('cleared_at')
             ->exists();
 
         if (! $alreadyAlerted) {
-            $alert = $controlRoom->alerts()->create([
+            $alert = Alert::query()->create([
+                'control_room_id' => $controlRoom->id,
                 'severity' => 'warning',
                 'title' => self::ALERT_TITLE,
                 'description' => "\"{$session->shift_label}\" shift has logged no dispatch decisions in over ".self::ALERT_THRESHOLD_HOURS.' hours.',
                 'triggered_at' => now(),
             ]);
-
-            app(AlertNotifier::class)->raised($alert);
         }
 
         if ($hoursSilent < self::PROPOSAL_THRESHOLD_HOURS) {
-            return;
+            return $alert;
         }
 
         $alreadyProposed = StaleSessionProposal::where('operator_session_id', $session->id)
@@ -87,5 +99,7 @@ class ScanStaleSessions extends Command
                 'status' => 'pending',
             ]);
         }
+
+        return $alert;
     }
 }

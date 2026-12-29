@@ -25,24 +25,6 @@ parameters:
 			path: app/Actions/Jetstream/RemoveTeamMember.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Console/Commands/ScanStaleSessions.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:alerts\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Console/Commands/ScanStaleSessions.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:dispatchDecisions\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Console/Commands/ScanStaleSessions.php
-
-		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:agentKnowledge\(\)\.$#'
 			identifier: method.notFound
 			count: 2

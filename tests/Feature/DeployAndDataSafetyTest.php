@@ -116,7 +116,7 @@ class DeployAndDataSafetyTest extends TestCase
         $source->exec('create table t (id integer primary key)');
         $source->close();
 
-        config()->set('database.connections.sqlite.database', $db);
+        config()->set(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $db]);
         $this->app->useStoragePath($dir);
         touch($dir.'/backups/central-2020-01-01.sqlite');
         touch($dir.'/backups/central-predeploy-20200101-000000.sqlite');

@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\ForeignIndex;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         // Keep the oldest of any duplicates that slipped through the old check-then-insert.
-        $keep = DB::table('memory_outbox')->whereNotNull('event_id')->groupBy('team_id', 'event_id')->selectRaw('min(id) as id');
+        $keep = DB::table('memory_outbox')->whereNotNull('event_id')->groupBy('team_id', 'event_id')->selectRaw('min(id) as id')->pluck('id');
         DB::table('memory_outbox')->whereNotNull('event_id')->whereNotIn('id', $keep)->delete();
 
         Schema::table('memory_outbox', function (Blueprint $table) {
@@ -21,6 +22,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        ForeignIndex::keep('memory_outbox', 'team_id');
+
         Schema::table('memory_outbox', function (Blueprint $table) {
             $table->dropUnique('memory_outbox_team_event_unique');
         });

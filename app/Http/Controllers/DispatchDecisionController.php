@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ControlRoom;
 use App\Models\DispatchDecision;
+use App\Support\Fresh;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -24,15 +25,14 @@ class DispatchDecisionController extends Controller
             'summary' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $nextSequence = $controlRoom->dispatchDecisions()->max('sequence') + 1;
-
-        $controlRoom->dispatchDecisions()->create([
+        // The number is read and used while the room is held, so two decisions never want the same one.
+        Fresh::of($controlRoom, fn () => $controlRoom->dispatchDecisions()->create([
             'workflow_type' => $validated['workflow_type'],
-            'sequence' => $nextSequence,
+            'sequence' => $controlRoom->dispatchDecisions()->max('sequence') + 1,
             'decided_at' => $validated['decided_at'],
             'decided_by_user_id' => $request->user()->id,
             'summary' => $validated['summary'] ?? null,
-        ]);
+        ]));
 
         return redirect()->route('control-rooms.show', $controlRoom);
     }

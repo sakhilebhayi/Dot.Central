@@ -17,6 +17,8 @@ use App\Services\Memory\MemoryRecorder;
 use App\Services\Mines\Exceptions\CredentialRejected;
 use App\Services\Mines\Exceptions\MinesException;
 use App\Services\Mines\Exceptions\RateLimited;
+use App\Support\Fresh;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -166,6 +168,15 @@ final class MinesSynchroniser
      */
     private function upsertFromSync(MinesConnection $connection, array $row, array $areas): void
     {
+        $this->onceMore(fn () => $this->upsertFromSyncOnce($connection, $row, $areas));
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<int, string>  $areas
+     */
+    private function upsertFromSyncOnce(MinesConnection $connection, array $row, array $areas): void
+    {
         $equipment = Equipment::withoutGlobalScopes()->firstOrNew([
             'control_room_id' => $connection->control_room_id,
             'mines_machine_id' => (int) $row['id'],
@@ -284,6 +295,14 @@ final class MinesSynchroniser
      */
     public function applyResource(MinesConnection $connection, array $resource): Equipment
     {
+        return $this->onceMore(fn () => $this->applyResourceOnce($connection, $resource));
+    }
+
+    /**
+     * @param  array<string, mixed>  $resource  MachineResource fields
+     */
+    private function applyResourceOnce(MinesConnection $connection, array $resource): Equipment
+    {
         $equipment = Equipment::withoutGlobalScopes()->firstOrNew([
             'control_room_id' => $connection->control_room_id,
             'mines_machine_id' => (int) $resource['id'],
@@ -369,6 +388,14 @@ final class MinesSynchroniser
      * @param  array<string, mixed>  $row  operators sync row or OperatorResource
      */
     public function upsertOperator(MinesConnection $connection, array $row): Operator
+    {
+        return $this->onceMore(fn () => $this->upsertOperatorOnce($connection, $row));
+    }
+
+    /**
+     * @param  array<string, mixed>  $row  operators sync row or OperatorResource
+     */
+    private function upsertOperatorOnce(MinesConnection $connection, array $row): Operator
     {
         $operator = Operator::withoutGlobalScopes()->where('control_room_id', $connection->control_room_id)->where('mines_operator_id', (int) $row['id'])->first()
             ?? Operator::withoutGlobalScopes()->where('control_room_id', $connection->control_room_id)->where('employee_number', (string) ($row['employee_number'] ?? ''))->first()
@@ -477,8 +504,10 @@ final class MinesSynchroniser
             ->where('external_id', 'not like', 'maintenance:%')
             ->get();
         foreach ($cleared as $alert) {
-            $alert->forceFill(['cleared_at' => now()])->save();
-            app(MemoryRecorder::class)->alertCleared($alert, 'dot-mines');
+            // Not when a person resolved it here since the list was read: their name and time stay.
+            if (Fresh::of($alert, fn (): bool => $alert->cleared_at === null && $alert->forceFill(['cleared_at' => now()])->save())) {
+                app(MemoryRecorder::class)->alertCleared($alert, 'dot-mines');
+            }
         }
 
         $run->save();
@@ -488,6 +517,14 @@ final class MinesSynchroniser
      * @param  array<string, mixed>  $resource  AlertResource fields
      */
     public function applyAlert(MinesConnection $connection, array $resource): Alert
+    {
+        return $this->onceMore(fn () => $this->applyAlertOnce($connection, $resource));
+    }
+
+    /**
+     * @param  array<string, mixed>  $resource  AlertResource fields
+     */
+    private function applyAlertOnce(MinesConnection $connection, array $resource): Alert
     {
         $equipmentId = isset($resource['machine_id'])
             ? Equipment::withoutGlobalScopes()->where('control_room_id', $connection->control_room_id)->where('mines_machine_id', (int) $resource['machine_id'])->value('id')
@@ -659,6 +696,24 @@ final class MinesSynchroniser
     }
 
     /**
+     * A sync and a webhook can bring the same new machine, person or alert at the same moment. The second one to save it starts
+     * again, and then finds the row the first one made.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $write
+     * @return T
+     */
+    private function onceMore(callable $write)
+    {
+        try {
+            return $write();
+        } catch (UniqueConstraintViolationException) {
+            return $write();
+        }
+    }
+
+    /**
      * @template T
      *
      * @param  callable(): T  $call
@@ -734,6 +789,11 @@ final class MinesSynchroniser
     }
 
     private function raiseSystemAlert(MinesConnection $connection, string $key, string $severity, string $title, string $description): void
+    {
+        $this->onceMore(fn () => $this->raiseSystemAlertOnce($connection, $key, $severity, $title, $description));
+    }
+
+    private function raiseSystemAlertOnce(MinesConnection $connection, string $key, string $severity, string $title, string $description): void
     {
         $alert = Alert::withoutGlobalScopes()->firstOrNew([
             'control_room_id' => $connection->control_room_id,

@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\RoomProvisioner;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,7 @@ class LineupFaceSeqUniqueMigrationTest extends TestCase
     /** The state production could be in: the index is not there yet. */
     private function previousState(): void
     {
+        RefreshDatabaseState::$migrated = false; // MariaDB saves everything once a table changes, so the next test starts from an empty database
         Artisan::call('migrate:rollback', ['--path' => self::MIGRATION, '--force' => true]);
         $this->assertFalse(Schema::hasIndex('lineup_faces', self::INDEX));
     }
