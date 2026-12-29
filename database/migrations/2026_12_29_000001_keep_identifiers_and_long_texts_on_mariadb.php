@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
  *  - Addresses, codes, keys and references are compared letter for letter. MariaDB's own rule treats jose@ and josé@ as one address, and AB-1 and ab-1 as
  *    one code.
  *  - A long text may be longer than the 64 KB MariaDB gives a `text` column.
+ *  - The number of a delivery from Dot.Mines is "sha256:" and 64 characters, more than the 64 its column was given. SQLite never counted them.
  *  - The audit log is append-only in the database itself, with the rules 2026_12_01_000026 gives SQLite. (MariaDB empties a reference to a deleted
  *    person, company or room without asking a trigger, which is what those rules allow.)
  *
@@ -44,7 +45,7 @@ return new class extends Migration
             if ($column->type === 'text') {
                 $this->modify($column, 'mediumtext');
             } elseif (in_array($column->c, self::LETTER_FOR_LETTER[$column->t] ?? [], true)) {
-                $this->modify($column, $column->type.' character set utf8mb4 collate utf8mb4_bin');
+                $this->modify($column, ($column->c === 'delivery_id' ? 'varchar(80)' : $column->type).' character set utf8mb4 collate utf8mb4_bin');
             }
         }
 

@@ -42,6 +42,12 @@ jobs:
             --character-set-server=latin1 --collation-server=latin1_swedish_ci --sql-mode=NO_ENGINE_SUBSTITUTION --innodb-buffer-pool-size=478M
           for _ in $(seq 1 60); do docker exec mariadb mariadb -h127.0.0.1 -uroot -e 'select 1' >/dev/null 2>&1 && break; sleep 1; done
           docker exec mariadb mariadb -h127.0.0.1 -uroot -e "select version(), @@time_zone, @@system_time_zone, @@sql_mode, @@character_set_server; create database dotcentral; create database testing"
+      # The runner's own tool is Oracle's and cannot read MariaDB. The live server has mariadb-dump 11.4, so the backup is made with that here too.
+      - name: The live server's dump tool
+        run: |
+          printf '#!/bin/sh\nexec docker run --rm --network host -v /home:/home -v /tmp:/tmp mariadb:11.4 mariadb-dump "$@"\n' | sudo tee /usr/local/bin/mariadb-dump
+          sudo chmod 755 /usr/local/bin/mariadb-dump
+          mariadb-dump --version
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare environment
