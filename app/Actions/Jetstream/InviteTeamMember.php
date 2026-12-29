@@ -6,10 +6,12 @@ use App\Models\Team;
 use App\Models\User;
 use Closure;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Laravel\Jetstream\Contracts\InvitesTeamMembers;
 use Laravel\Jetstream\Events\InvitingTeamMember;
 use Laravel\Jetstream\Jetstream;
@@ -29,10 +31,14 @@ class InviteTeamMember implements InvitesTeamMembers
 
         InvitingTeamMember::dispatch($team, $email, $role);
 
-        $invitation = $team->teamInvitations()->create([
-            'email' => $email,
-            'role' => $role,
-        ]);
+        try {
+            $invitation = $team->teamInvitations()->create([
+                'email' => $email,
+                'role' => $role,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['email' => __('This user has already been invited to the team.')])->errorBag('addTeamMember');
+        }
 
         Mail::to($email)->send(new TeamInvitation($invitation));
     }

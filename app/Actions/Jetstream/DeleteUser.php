@@ -23,13 +23,15 @@ class DeleteUser implements DeletesUsers
     {
         // EA-6 (D-01): deleting a person never deletes a company. A team that is more than their own space (it has other members,
         // control rooms, or comes from InfoDot) has to be handed to someone else first.
-        $blockers = self::teamsNeedingAnOwner($user);
-
-        if ($blockers !== []) {
-            throw ValidationException::withMessages(['account' => 'You own '.implode(', ', $blockers).'. Hand ownership to someone else in Team settings first; deleting you would delete it with its control rooms.']);
-        }
-
         DB::transaction(function () use ($user) {
+            // The teams are held first: nobody joins one, and no room is made in it, between this look and the deletion.
+            Team::query()->where('user_id', $user->id)->orderBy('id')->lockForUpdate()->pluck('id');
+            $blockers = self::teamsNeedingAnOwner($user);
+
+            if ($blockers !== []) {
+                throw ValidationException::withMessages(['account' => 'You own '.implode(', ', $blockers).'. Hand ownership to someone else in Team settings first; deleting you would delete it with its control rooms.']);
+            }
+
             // EA-8 (S-3): the IP addresses on this person's audit lines go with them (the line itself stays with the company).
             DB::table('audit_log')->where('user_id', $user->id)->update(['ip' => null]);
 

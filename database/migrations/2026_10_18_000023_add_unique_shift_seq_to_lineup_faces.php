@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\ForeignIndex;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,9 @@ use Illuminate\Support\Facades\Schema;
  * "Moved to Face 2" reason of a stint) is history and keeps the old one.
  *
  * Runs in the migrator's own transaction on SQLite and Postgres; the transaction
- * is also opened here so it holds when called directly.
+ * is also opened here so it holds when called directly. MariaDB saves everything the
+ * moment a table changes, so there the numbers are saved first and the index follows;
+ * if the index fails, running this again finds the numbers right and only adds it.
  */
 return new class extends Migration
 {
@@ -39,14 +42,14 @@ return new class extends Migration
 
     public function up(): void
     {
-        DB::transaction(function (): void {
+        $indexLast = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+
+        DB::transaction(function () use ($indexLast): void {
             $this->holdTheWriteLock();
             $changes = $this->renumberDuplicates();
 
-            if (! Schema::hasIndex('lineup_faces', self::INDEX)) {
-                Schema::table('lineup_faces', function (Blueprint $table): void {
-                    $table->unique(['shift_id', 'seq'], self::INDEX);
-                });
+            if (! $indexLast) {
+                $this->addTheIndex();
             }
 
             // Logged once the whole transaction (this one and the migrator's) has committed:
@@ -57,11 +60,25 @@ return new class extends Migration
                 }
             });
         });
+
+        if ($indexLast) {
+            $this->addTheIndex();
+        }
+    }
+
+    private function addTheIndex(): void
+    {
+        if (! Schema::hasIndex('lineup_faces', self::INDEX)) {
+            Schema::table('lineup_faces', function (Blueprint $table): void {
+                $table->unique(['shift_id', 'seq'], self::INDEX);
+            });
+        }
     }
 
     public function down(): void
     {
         if (Schema::hasIndex('lineup_faces', self::INDEX)) {
+            ForeignIndex::keep('lineup_faces', 'shift_id');
             Schema::table('lineup_faces', function (Blueprint $table): void {
                 $table->dropUnique(self::INDEX);
             });

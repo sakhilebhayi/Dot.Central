@@ -400,7 +400,7 @@ class LineupLinkedFacesTest extends TestCase
         $this->assertSame(['1@08:00-open', '2@08:30-open'], $this->history($other));
     }
 
-    public function test_a_placement_and_an_edit_lock_the_machine_then_the_face_before_reading(): void
+    public function test_a_placement_and_an_edit_lock_the_shift_then_the_machine_then_the_face_before_reading(): void
     {
         $transactions = [];
         Event::listen(TransactionBeginning::class, function () use (&$transactions): void {
@@ -408,7 +408,7 @@ class LineupLinkedFacesTest extends TestCase
         });
         DB::listen(function ($query) use (&$transactions): void {
             if ($transactions !== []) {
-                $transactions[array_key_last($transactions)][] = $query->sql;
+                $transactions[array_key_last($transactions)][] = str_replace('`', '"', $query->sql);
             }
         });
         $empty = $this->third();
@@ -420,12 +420,19 @@ class LineupLinkedFacesTest extends TestCase
 
         $this->assertCount(3, $transactions, 'one transaction each');
         [$placement, $editOfEmptyFace, $editOfLoadedFace] = $transactions;
-        $postgres = DB::connection()->getDriverName() !== 'sqlite';
-        $this->assertStringStartsWith($postgres ? 'select' : 'update "lineup_allocations" set "updated_at"', $placement[0], 'the machine first (Postgres: its equipment row, then its stints)');
-        $this->assertStringStartsWith('update "lineup_faces" set "updated_at"', $placement[2], 'then the face (the equipment row is read between)');
-        $this->assertStringStartsWith('update "lineup_faces" set "updated_at"', $editOfEmptyFace[0], 'nothing to lock but the face: its write is the first statement');
-        $this->assertStringStartsWith('update "lineup_allocations" set "updated_at"', $editOfLoadedFace[0], 'the loading unit first');
-        $this->assertStringStartsWith('update "lineup_faces" set "updated_at"', $editOfLoadedFace[2]);
+        foreach ($transactions as $statements) {
+            $this->assertStringStartsWith('select * from "shifts"', $statements[0], 'the shift is held first, whatever else is needed');
+        }
+        $stints = 'update "lineup_allocations" set "updated_at"';
+        $face = 'update "lineup_faces" set "updated_at"';
+        $at = fn (array $statements, string $start): int|false => collect($statements)->search(fn (string $sql): bool => str_starts_with($sql, $start));
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
+        // The other databases hold the machine's own row before its stints.
+        $this->assertSame($sqlite ? 1 : 2, $at($placement, $stints), 'then the machine');
+        $this->assertGreaterThan($at($placement, $stints), $at($placement, $face), 'then the face');
+        $this->assertSame(1, $at($editOfEmptyFace, $face), 'no machine on it: the face comes straight after the shift');
+        $this->assertSame($sqlite ? 1 : 2, $at($editOfLoadedFace, $stints), 'the loading unit before the face');
+        $this->assertGreaterThan($at($editOfLoadedFace, $stints), $at($editOfLoadedFace, $face));
     }
     // ---- review fixes: a work area breaks every link; the panel and the button speak plainly ------------------
 

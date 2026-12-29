@@ -70,6 +70,11 @@ class ApplyInfoDotMembership
         }
 
         DB::transaction(function () use ($user, $team) {
+            // Two pages that load at once both hear it; the first one takes the membership away and writes it down.
+            if (Membership::query()->where('team_id', $team->id)->where('user_id', $user->id)->lockForUpdate()->first() === null) {
+                return;
+            }
+
             $rooms = ControlRoom::withoutGlobalScopes()->where('team_id', $team->id)->pluck('id');
             $user->controlRooms()->detach($rooms->all());
             $team->users()->detach($user->id);
@@ -97,7 +102,9 @@ class ApplyInfoDotMembership
             return;
         }
 
-        $team->users()->updateExistingPivot($user->id, ['role' => $role]);
+        if (Membership::query()->where('team_id', $team->id)->where('user_id', $user->id)->where('role', $current)->update(['role' => $role]) !== 1) {
+            return; // another page of theirs has just done it
+        }
         $this->audits->record('updated', $user, ['team_role' => ['old' => $current, 'new' => $role]],
             reason: 'Role follows InfoDot', actor: null, automatic: true, entityType: 'team_membership', team: $team);
         $user->unsetRelation('teams');

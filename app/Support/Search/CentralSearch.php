@@ -223,7 +223,7 @@ class CentralSearch
             $like = '%'.$word.'%';
             $query->where(function (Builder $q) use ($like): void {
                 $q->whereRaw('LOWER('.$this->wrap('shifts.status').') LIKE ?', [$like])
-                    ->orWhereRaw('LOWER(CAST('.$this->wrap('shifts.shift_date').' AS '.(DB::connection()->getDriverName() === 'mysql' ? 'CHAR' : 'TEXT').')) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(CAST('.$this->wrap('shifts.shift_date').' AS '.(in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true) ? 'CHAR' : 'TEXT').')) LIKE ?', [$like])
                     ->orWhereHas('shiftType', fn (Builder $t) => $t->whereRaw('LOWER('.$this->wrap('shift_types.name').') LIKE ?', [$like]));
             });
         }

@@ -21,7 +21,7 @@ use Illuminate\View\View;
 class AlertController extends Controller
 {
     /** Minutes before the same alert can be escalated (and mailed) again. */
-    public const ESCALATION_COOLDOWN_MINUTES = 10;
+    public const ESCALATION_COOLDOWN_MINUTES = AlertWorkflow::ESCALATION_COOLDOWN_MINUTES;
 
     public function __construct(private readonly AlertWorkflow $workflow) {}
 
@@ -85,10 +85,10 @@ class AlertController extends Controller
         $assignableIds = $room->team->allUsers()->filter(fn (User $u) => $room->isAccessibleBy($u))->pluck('id')->all();
         $validated = $request->validate(['assigned_to' => ['required', 'integer', Rule::in($assignableIds)], 'note' => ['nullable', 'string', 'max:1000']]);
         $assignee = User::findOrFail($validated['assigned_to']);
-        $this->workflow->assign($alert, $request->user(), $assignee, $validated['note'] ?? null);
+        $given = $this->workflow->assign($alert, $request->user(), $assignee, $validated['note'] ?? null);
 
         // EA-8 (E-2): the person it was given to is told (not when they gave it to themselves).
-        if ($assignee->id !== $request->user()->id) {
+        if ($given && $assignee->id !== $request->user()->id) {
             $assignee->notify(new AlertAssignedNotification($alert->fresh() ?? $alert, $request->user()->name));
         }
 
@@ -102,11 +102,10 @@ class AlertController extends Controller
 
         // EA-8 (E-1): an alert escalated a moment ago is not escalated and mailed again by a second click (four clicks used to send four
         // notices and four emails to everyone eligible).
-        if ($alert->escalated_at !== null && $alert->escalated_at->gt(now()->subMinutes(self::ESCALATION_COOLDOWN_MINUTES))) {
-            return back()->with('warning', 'This alert was escalated '.$alert->escalated_at->diffForHumans().'. Everyone eligible has been told.');
+        if (! $this->workflow->escalate($alert, $request->user(), $validated['note'])) {
+            return back()->with('warning', 'This alert was escalated '.$alert->escalated_at?->diffForHumans().'. Everyone eligible has been told.');
         }
 
-        $this->workflow->escalate($alert, $request->user(), $validated['note']);
         app(AlertNotifier::class)->escalated($alert->fresh() ?? $alert, $request->user());
 
         return back()->with('status', 'Escalated.');

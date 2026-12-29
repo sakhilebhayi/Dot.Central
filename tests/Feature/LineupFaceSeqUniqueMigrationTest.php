@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\RoomProvisioner;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,7 @@ class LineupFaceSeqUniqueMigrationTest extends TestCase
     /** The state production could be in: the index is not there yet. */
     private function previousState(): void
     {
+        RefreshDatabaseState::$migrated = false; // MariaDB saves everything once a table changes, so the next test starts from an empty database
         Artisan::call('migrate:rollback', ['--path' => self::MIGRATION, '--force' => true]);
         $this->assertFalse(Schema::hasIndex('lineup_faces', self::INDEX));
     }
@@ -319,6 +321,7 @@ class LineupFaceSeqUniqueMigrationTest extends TestCase
 
     public function test_a_failure_while_creating_the_index_rolls_the_renumbering_back_and_logs_nothing_as_done(): void
     {
+        $this->onlyWhereATableChangeCanBeUndone();
         $this->previousState();
         $this->duplicatedFixture();
         $before = DB::table('lineup_faces')->orderBy('id')->get()->map(fn ($r) => (array) $r)->all();
@@ -340,6 +343,7 @@ class LineupFaceSeqUniqueMigrationTest extends TestCase
 
     public function test_called_directly_a_failure_still_rolls_the_renumbering_back(): void
     {
+        $this->onlyWhereATableChangeCanBeUndone();
         $this->previousState();
         $this->duplicatedFixture();
         $before = DB::table('lineup_faces')->orderBy('id')->get()->map(fn ($r) => (array) $r)->all();
@@ -397,6 +401,14 @@ class LineupFaceSeqUniqueMigrationTest extends TestCase
         $this->assertSame(0, Artisan::call('migrate', ['--force' => true]));
 
         $this->assertEqualsCanonicalizing([$ids['a'][3], $ids['a'][5], $ids['b'][1]], $this->renumberAudits()->pluck('entity_id')->all(), 'the audit inserts after the failed one still work');
+    }
+
+    /** MariaDB saves everything the moment a table changes: there the numbers stay corrected, and a second run only adds the index. */
+    private function onlyWhereATableChangeCanBeUndone(): void
+    {
+        if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('A table change cannot be undone on MariaDB.');
+        }
     }
 
     private function onlyOnSqlite(): void

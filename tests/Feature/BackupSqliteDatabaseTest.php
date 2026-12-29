@@ -13,6 +13,12 @@ use Tests\TestCase;
  */
 class BackupSqliteDatabaseTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config()->set(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']); // also when the suite runs on MariaDB
+    }
+
     public function test_it_copies_a_file_database_and_prunes_old_copies(): void
     {
         $dir = sys_get_temp_dir().'/central-backup-'.uniqid();

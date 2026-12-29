@@ -20,7 +20,9 @@ use App\Services\Memory\MemoryRecorder;
 use App\Services\Mines\Exceptions\MinesException;
 use App\Services\Mines\Exceptions\MinesRefused;
 use App\Services\Mines\MinesClientFactory;
+use App\Support\Fresh;
 use App\Support\RoleClass;
+use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -322,7 +324,7 @@ final class LineupService
 
         // The next number is read under the shift's lock, so two faces added (or split) at once never share a number.
         // The unique index (I-34) is the last guard: a clash is tried once more, with a fresh number.
-        $created = fn (): LineupFace => $this->numberingFaces($shift, fn (): LineupFace => DB::transaction(function () use ($shift, $location, $attrs, $at): LineupFace {
+        $created = fn (): LineupFace => $this->numberingFaces($shift, fn (): LineupFace => $this->inShift($shift, function () use ($shift, $location, $attrs, $at): LineupFace {
             $this->lockShiftFaces($shift);
             $kind = $attrs['kind'] ?? 'LOADING';
             $face = LineupFace::create($location + [
@@ -342,7 +344,7 @@ final class LineupService
 
         // EA-5 (F-03): the face and its loaders are one transaction (nested when called from a copy), so a refused loader leaves no
         // face without its loaders behind.
-        return DB::transaction(function () use ($created, $attrs, $shift, $user, $hhmm): LineupFace {
+        return $this->inShift($shift, function () use ($created, $attrs, $shift, $user, $hhmm): LineupFace {
             $face = $created();
 
             foreach ($attrs['loader_ids'] ?? [] as $id) {
@@ -393,7 +395,7 @@ final class LineupService
         // Read before the transaction, locked first inside it (see lockMachine), then read again under the locks.
         $lock = LineupAllocation::withoutGlobalScopes()->where('lineup_face_id', $face->id)->where('role', 'LOADER')->whereNull('to_at')->pluck('equipment_id')->sort()->values()->all();
 
-        return DB::transaction(function () use ($face, $shift, $user, $move, $at, $planning, $location, $kind, $attrs, $cut, $blocks, $lock, $material, $materialCorrection, $hhmm): LineupFace {
+        return $this->inShift($shift, function () use ($face, $shift, $user, $move, $at, $planning, $location, $kind, $attrs, $cut, $blocks, $lock, $material, $materialCorrection, $hhmm): LineupFace {
             foreach ($lock as $equipmentId) {
                 $this->lockMachine($shift, $equipmentId);
             }
@@ -506,7 +508,7 @@ final class LineupService
         // Read before the transaction, locked first inside it (see lockMachine), then read again under the locks.
         $lock = LineupAllocation::withoutGlobalScopes()->where('lineup_face_id', $face->id)->pluck('equipment_id')->unique()->sort()->values()->all();
 
-        return $this->numberingFaces($shift, fn (): LineupFace => DB::transaction(function () use ($shift, $face, $material, $user, $at, $closeReason, $planning, $lock): LineupFace {
+        return $this->numberingFaces($shift, fn (): LineupFace => $this->inShift($shift, function () use ($shift, $face, $material, $user, $at, $closeReason, $planning, $lock): LineupFace {
             foreach ($lock as $equipmentId) {
                 $this->lockMachine($shift, $equipmentId);
             }
@@ -605,7 +607,7 @@ final class LineupService
         // Read before the transaction, locked first inside it (see lockMachine), then read again under the locks.
         $lock = $face->allocations()->whereNull('to_at')->pluck('equipment_id')->unique()->sort()->values()->all();
 
-        DB::transaction(function () use ($face, $shift, $reason, $user, $at, $planning, $lock): void {
+        $this->inShift($shift, function () use ($face, $shift, $reason, $user, $at, $planning, $lock): void {
             foreach ($lock as $equipmentId) {
                 $this->lockMachine($shift, $equipmentId);
             }
@@ -678,7 +680,7 @@ final class LineupService
             $this->refuse('LU-02', $unit->name.' is down: '.$down['cause'].($down['since'] ? ' since '.$this->hm($shift, $down['since']) : '').'. It cannot be put on a face until Dot.Mines reports it running again or the stoppage is reclassified as not counting against availability.');
         }
 
-        return DB::transaction(function () use ($shift, $face, $unit, $user, $move, $at, $role): LineupAllocation {
+        return $this->inShift($shift, function () use ($shift, $face, $unit, $user, $move, $at, $role): LineupAllocation {
             // Read again under the machine's lock: another operator may have placed or moved it since the screen showed it.
             $this->lockMachine($shift, $unit->id);
             $face = $this->lockFace($face);
@@ -748,7 +750,7 @@ final class LineupService
         }
         $at = $this->changeAt($shift, $hhmm);
 
-        DB::transaction(function () use ($shift, $allocation, $reason, $user, $at, $planning): void {
+        $this->inShift($shift, function () use ($shift, $allocation, $reason, $user, $at, $planning): void {
             // Read again under the machine's lock: the stint may have been moved, corrected or ended since the screen showed it.
             $this->lockMachine($shift, $allocation->equipment_id);
             $current = LineupAllocation::withoutGlobalScopes()->find($allocation->id);
@@ -789,7 +791,7 @@ final class LineupService
         $at = $this->changeAt($shift, $hhmm);
         $planning = $this->isPlanning($shift);
 
-        return DB::transaction(function () use ($shift, $unit, $reason, $user, $at, $planning, $note): LineupStandby {
+        return $this->inShift($shift, function () use ($shift, $unit, $reason, $user, $at, $planning, $note): LineupStandby {
             // Read under the machine's lock: another operator may have placed it, moved it or set its standby since the screen showed it.
             $this->lockMachine($shift, $unit->id);
 
@@ -824,7 +826,7 @@ final class LineupService
         $at = $this->changeAt($shift, $hhmm);
         $planning = $this->isPlanning($shift);
 
-        DB::transaction(function () use ($shift, $standby, $user, $at, $planning): void {
+        $this->inShift($shift, function () use ($shift, $standby, $user, $at, $planning): void {
             $this->lockMachine($shift, $standby->equipment_id);
             $standby = LineupStandby::withoutGlobalScopes()->find($standby->id);
             if ($standby === null || $standby->to_at !== null) {
@@ -867,7 +869,7 @@ final class LineupService
         }
         $at = $this->changeAt($shift, $hhmm);
 
-        return DB::transaction(function () use ($shift, $allocation, $edge, $reason, $user, $expected, $at): LineupCorrection {
+        return $this->inShift($shift, function () use ($shift, $allocation, $edge, $reason, $user, $expected, $at): LineupCorrection {
             // Everything below is read again under the machine's lock: another supervisor may have changed this stint, the one
             // it moves with or a neighbour since the screen showed them (SQLite: the write takes its single lock, so every later
             // read sees the latest commit; Postgres: the same write row-locks the machine's stints until this commits).
@@ -1165,28 +1167,47 @@ final class LineupService
 
         $elsewhere = ShiftOperatorAssignment::withoutGlobalScopes()->with('equipment')->where('shift_id', $shift->id)->where('operator_id', $operator->id)->whereNull('to_at')->where('equipment_id', '!=', $unit->id)->first();
         if ($elsewhere !== null && ! $move) {
-            $this->refuse('LU-04', $operator->name().' is already the operator of '.$elsewhere->equipment?->name.' on this shift. One person cannot operate two machines at once. Choose "Move operator" if they moved to '.$unit->name.'.');
+            $this->refuseSecondMachine($operator, $elsewhere, $unit);
         }
 
         // Dot.Mines' verdict comes first: a refusal must leave the line-up untouched.
         $push = $this->pushAssignment($shift, $unit, $operator);
 
-        $planning = $this->isPlanning($shift);
-        foreach (array_filter([$current, $elsewhere]) as $row) {
-            $planning ? $row->delete() : $row->fill(['to_at' => $at, 'ended_by' => $user->id])->save();
-        }
-        $this->lineup($shift)->save();
+        $assignment = $this->inShift($shift, function () use ($shift, $unit, $operator, $user, $move, $at, $push): ShiftOperatorAssignment {
+            // Read again under the shift's lock: someone may have assigned this operator, or this machine, while Dot.Mines was asked.
+            $open = ShiftOperatorAssignment::withoutGlobalScopes()->with('equipment')->where('shift_id', $shift->id)->whereNull('to_at')
+                ->where(fn ($q) => $q->where('equipment_id', $unit->id)->orWhere('operator_id', $operator->id))->orderBy('id')->get();
+            $same = $open->first(fn (ShiftOperatorAssignment $a) => $a->equipment_id === $unit->id && $a->operator_id === $operator->id);
+            if ($same !== null) {
+                return $same;
+            }
+            $elsewhere = $open->first(fn (ShiftOperatorAssignment $a) => $a->equipment_id !== $unit->id);
+            if ($elsewhere !== null && ! $move) {
+                $this->refuseSecondMachine($operator, $elsewhere, $unit);
+            }
 
-        $assignment = ShiftOperatorAssignment::create([
-            'control_room_id' => $shift->control_room_id, 'shift_id' => $shift->id, 'equipment_id' => $unit->id, 'operator_id' => $operator->id,
-            'from_at' => $at, 'assigned_by' => $user->id, 'pushed_to_source' => $push['pushed'], 'push_note' => $push['note'],
-        ]);
+            $planning = $this->isPlanning($shift);
+            foreach ($open as $row) {
+                $planning ? $row->delete() : $row->fill(['to_at' => $at, 'ended_by' => $user->id])->save();
+            }
+            $this->lineup($shift)->save();
+
+            return ShiftOperatorAssignment::create([
+                'control_room_id' => $shift->control_room_id, 'shift_id' => $shift->id, 'equipment_id' => $unit->id, 'operator_id' => $operator->id,
+                'from_at' => $at, 'assigned_by' => $user->id, 'pushed_to_source' => $push['pushed'], 'push_note' => $push['note'],
+            ]);
+        });
 
         if ($push['resource'] !== null) {
             $unit->forceFill(['mines_operator_id' => $operator->mines_operator_id, 'mines_operator_assignment_id' => isset($push['resource']['id']) ? (int) $push['resource']['id'] : null, 'mines_operator_assigned_at' => now(), 'mines_operator_shift' => $push['resource']['shift'] ?? null])->save();
         }
 
         return $assignment;
+    }
+
+    private function refuseSecondMachine(Operator $operator, ShiftOperatorAssignment $elsewhere, Equipment $unit): never
+    {
+        $this->refuse('LU-04', $operator->name().' is already the operator of '.$elsewhere->equipment?->name.' on this shift. One person cannot operate two machines at once. Choose "Move operator" if they moved to '.$unit->name.'.');
     }
 
     /**
@@ -1227,11 +1248,17 @@ final class LineupService
     public function clearOperator(Shift $shift, Equipment $unit, User $user): void
     {
         $this->guardWritable($shift);
-        $current = ShiftOperatorAssignment::withoutGlobalScopes()->where('shift_id', $shift->id)->where('equipment_id', $unit->id)->whereNull('to_at')->first();
+        $current = $this->inShift($shift, function () use ($shift, $unit, $user): ?ShiftOperatorAssignment {
+            $current = ShiftOperatorAssignment::withoutGlobalScopes()->where('shift_id', $shift->id)->where('equipment_id', $unit->id)->whereNull('to_at')->first();
+            if ($current !== null) {
+                $this->isPlanning($shift) ? $current->delete() : $current->fill(['to_at' => $this->changeAt($shift), 'ended_by' => $user->id])->save();
+            }
+
+            return $current;
+        });
         if ($current === null) {
             return;
         }
-        $this->isPlanning($shift) ? $current->delete() : $current->fill(['to_at' => $this->changeAt($shift), 'ended_by' => $user->id])->save();
 
         $connection = $shift->controlRoom->minesConnection;
         if ($current->pushed_to_source && $connection !== null && $connection->isUsable() && $unit->mines_operator_id !== null) {
@@ -1289,7 +1316,7 @@ final class LineupService
 
         // EA-5 (F-03): the whole copy is one transaction, and the "already has faces" check is made under the shift's lock, so two
         // simultaneous copies cannot both pass it and duplicate the line-up, and a failure part way leaves nothing half copied.
-        return DB::transaction(function () use ($shift, $user): array {
+        return $this->inShift($shift, function () use ($shift, $user): array {
             $this->lockShiftFaces($shift);
 
             if ($this->faces($shift)->isNotEmpty()) {
@@ -1420,15 +1447,37 @@ final class LineupService
             $this->refuse('LU-06', 'There is nothing to confirm yet. Copy the previous shift or add the faces first.');
         }
 
-        $lineup = $this->lineup($shift);
-        $version = $lineup->version + 1;
-        $lineup->fill(['status' => 'CONFIRMED', 'version' => $version, 'confirmed_by' => $user->id, 'confirmed_at' => now()])->save();
-        $this->audits->record('approve', $lineup, ['version' => ['old' => $version - 1, 'new' => $version]], 'Line-up confirmed (version '.$version.')', $shift->controlRoom, $user, shiftId: $shift->id);
+        return $this->inShift($shift, function () use ($shift, $user): ShiftLineup {
+            $lineup = $this->lineup($shift);
+            $version = $lineup->version + 1;
+            $lineup->fill(['status' => 'CONFIRMED', 'version' => $version, 'confirmed_by' => $user->id, 'confirmed_at' => now()])->save();
+            $this->audits->record('approve', $lineup, ['version' => ['old' => $version - 1, 'new' => $version]], 'Line-up confirmed (version '.$version.')', $shift->controlRoom, $user, shiftId: $shift->id);
 
-        return $lineup;
+            return $lineup;
+        });
     }
 
     // ---- helpers ---------------------------------------------------------------------------------------------
+
+    /**
+     * One change to a shift's line-up at a time. The shift's row is held FIRST, before any machine or face: every stint or face
+     * that is added needs that row too, and on MariaDB two changes that each hold a machine and then want the shift would wait for
+     * each other. The shift is read again under the lock, so a line-up cannot change after the shift was closed. (SQLite allows
+     * one writer to the whole database anyway: its transactions begin IMMEDIATE.)
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $change
+     * @return T
+     */
+    private function inShift(Shift $shift, Closure $change): mixed
+    {
+        return Fresh::of($shift, function () use ($shift, $change): mixed {
+            $this->guardWritable($shift);
+
+            return $change();
+        });
+    }
 
     /**
      * Serialises concurrent changes to one machine in a shift, on both
@@ -1448,9 +1497,7 @@ final class LineupService
      * Callers that lock several machines take them in id order, then the face
      * (lockFace), so no two ever wait on each other in a circle.
      *
-     * Constraint: the lock must be the first statement of the transaction. A
-     * caller that reads first must set the SQLite transaction_mode to IMMEDIATE
-     * or lock explicitly before it reads.
+     * Always called inside inShift(), which holds the shift's row.
      */
     private function lockMachine(Shift $shift, int $equipmentId): void
     {
@@ -1479,20 +1526,16 @@ final class LineupService
     }
 
     /**
-     * Serialises the numbering of a shift's faces (addFace, splitFace), taken
-     * last of all the locks. Postgres: the shift row, FOR NO KEY UPDATE, which
-     * does not conflict with the key-share locks that inserting a stint or a
-     * face takes on it. SQLite: a write, so the transaction holds the single
-     * write lock before it reads the highest number.
+     * Serialises the numbering of a shift's faces (addFace, splitFace). The
+     * shift's row is already held (inShift). SQLite: a write, so the
+     * transaction holds the single write lock before it reads the highest
+     * number, whatever its transaction mode.
      */
     private function lockShiftFaces(Shift $shift): void
     {
         if (DB::connection()->getDriverName() === 'sqlite') {
             LineupFace::withoutGlobalScopes()->where('shift_id', $shift->id)->toBase()->update(['updated_at' => now()]);
-
-            return;
         }
-        Shift::withoutGlobalScopes()->whereKey($shift->id)->lock('for no key update')->value('id');
     }
 
     /**

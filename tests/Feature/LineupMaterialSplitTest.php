@@ -524,7 +524,7 @@ class LineupMaterialSplitTest extends TestCase
         });
         DB::listen(function ($query) use (&$transactions): void {
             if ($transactions !== []) {
-                $transactions[array_key_last($transactions)][] = $query->sql;
+                $transactions[array_key_last($transactions)][] = str_replace('`', '"', $query->sql);
             }
         });
 
@@ -534,8 +534,7 @@ class LineupMaterialSplitTest extends TestCase
         // EA-5: the face and its loaders now share an outer transaction, so the statements are read in order across all of them:
         // the write lock comes first, then the highest number is read.
         $queries = collect($transactions)->flatten()->values();
-        $postgres = DB::connection()->getDriverName() !== 'sqlite';
-        $lock = $queries->search(fn (string $sql) => str_contains($sql, $postgres ? 'for no key update' : 'update "lineup_faces" set "updated_at"'));
+        $lock = $queries->search(fn (string $sql) => DB::connection()->getDriverName() === 'sqlite' ? str_contains($sql, 'update "lineup_faces" set "updated_at"') : str_contains($sql, 'from "shifts"') && str_contains($sql, 'for update'));
         $max = $queries->search(fn (string $sql) => str_contains($sql, 'max("seq")'));
         $this->assertNotFalse($lock, 'the write lock is taken');
         $this->assertNotFalse($max);

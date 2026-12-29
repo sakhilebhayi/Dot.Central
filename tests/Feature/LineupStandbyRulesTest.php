@@ -165,7 +165,7 @@ class LineupStandbyRulesTest extends TestCase
         $this->assertSame(0, LineupStandby::withoutGlobalScopes()->count());
     }
 
-    public function test_setting_and_ending_a_standby_take_the_machines_lock_before_reading_anything(): void
+    public function test_setting_and_ending_a_standby_take_the_shift_and_the_machines_lock_before_reading_anything(): void
     {
         $first = [];
         $inside = false;
@@ -175,7 +175,7 @@ class LineupStandbyRulesTest extends TestCase
         });
         DB::listen(function ($query) use (&$inside, &$first): void {
             if ($inside) {
-                $first[array_key_last($first)][] = $query->sql;
+                $first[array_key_last($first)][] = str_replace('`', '"', $query->sql);
             }
         });
 
@@ -184,11 +184,13 @@ class LineupStandbyRulesTest extends TestCase
 
         $this->assertCount(2, $first, 'one transaction each');
         foreach ($first as $queries) {
+            $this->assertStringStartsWith('select * from "shifts"', $queries[0], 'the shift is held first');
             if (DB::connection()->getDriverName() === 'sqlite') {
-                $this->assertStringStartsWith('update "lineup_allocations" set "updated_at"', $queries[0], 'the first statement is the lock (SQLite: the write lock)');
+                $this->assertStringStartsWith('update "lineup_allocations" set "updated_at"', $queries[1], 'then the machine');
             } else {
-                $this->assertStringContainsString('for update', $queries[0], 'Postgres: the equipment row is locked before its stints (stints first deadlocked, 40P01)');
-                $this->assertStringStartsWith('update "lineup_allocations" set "updated_at"', $queries[1]);
+                $this->assertStringContainsString('for update', $queries[0]);
+                $this->assertStringContainsString('for update', $queries[1], 'the equipment row is locked before its stints (stints first deadlocked, 40P01)');
+                $this->assertStringStartsWith('update "lineup_allocations" set "updated_at"', $queries[2]);
             }
         }
     }

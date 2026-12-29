@@ -5,7 +5,10 @@ namespace App\Services\Rules;
 use App\Models\ControlRoom;
 use App\Models\OperationalException;
 use App\Models\Shift;
+use App\Support\Fresh;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Upsert findings into exceptions: a known key refreshes an OPEN/EXPLAINED
@@ -29,8 +32,12 @@ final class ExceptionLedger
             $attributes = collect($f)->only(['rule_code', 'group', 'severity', 'outcome', 'title', 'message', 'fix', 'equipment_id', 'shift_id', 'detail'])->all();
 
             if ($existing === null) {
-                $exception = OperationalException::create($attributes + ['control_room_id' => $room->id, 'key' => $f['key'], 'status' => 'OPEN', 'raised_by' => 'SYSTEM', 'raised_at' => now(), 'last_seen_at' => now()]);
-                $exception->events()->create(['action' => 'raised', 'comment' => 'Validation rule '.$f['rule_code']]);
+                try {
+                    DB::transaction(fn () => OperationalException::create($attributes + ['control_room_id' => $room->id, 'key' => $f['key'], 'status' => 'OPEN', 'raised_by' => 'SYSTEM', 'raised_at' => now(), 'last_seen_at' => now()])
+                        ->events()->create(['action' => 'raised', 'comment' => 'Validation rule '.$f['rule_code']]));
+                } catch (UniqueConstraintViolationException) {
+                    // Another run of the rules (the schedule, the sync or the review page) raised it at the same moment.
+                }
 
                 continue;
             }
@@ -50,8 +57,13 @@ final class ExceptionLedger
             }
 
             if ($existing->status === 'RESOLVED' && $existing->resolved_by === null) {
-                $existing->forceFill($attributes + ['status' => 'OPEN', 'resolution' => null, 'resolved_at' => null, 'last_seen_at' => now(), 'reopened_count' => $existing->reopened_count + 1])->save();
-                $existing->events()->create(['action' => 'reopened', 'comment' => 'Condition re-detected; exception reopened']);
+                Fresh::of($existing, function () use ($existing, $attributes): void {
+                    if ($existing->status !== 'RESOLVED' || $existing->resolved_by !== null) {
+                        return;
+                    }
+                    $existing->forceFill($attributes + ['status' => 'OPEN', 'resolution' => null, 'resolved_at' => null, 'last_seen_at' => now(), 'reopened_count' => $existing->reopened_count + 1])->save();
+                    $existing->events()->create(['action' => 'reopened', 'comment' => 'Condition re-detected; exception reopened']);
+                });
             }
             // APPROVED / REJECTED / DISMISSED / human-RESOLVED: left alone.
         }
@@ -66,8 +78,13 @@ final class ExceptionLedger
             ->get();
 
         foreach ($stale as $exception) {
-            $exception->forceFill(['status' => 'RESOLVED', 'resolution' => 'Condition no longer present after data correction', 'resolved_at' => now(), 'resolved_by' => null])->save();
-            $exception->events()->create(['action' => 'resolved', 'comment' => 'system']);
+            Fresh::of($exception, function () use ($exception): void {
+                if ($exception->status !== 'OPEN') {
+                    return; // explained or decided by a person since the list was read
+                }
+                $exception->forceFill(['status' => 'RESOLVED', 'resolution' => 'Condition no longer present after data correction', 'resolved_at' => now(), 'resolved_by' => null])->save();
+                $exception->events()->create(['action' => 'resolved', 'comment' => 'system']);
+            });
         }
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ControlRoom;
 use App\Models\User;
 use App\Services\Audits;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,11 @@ class ControlRoomMemberController extends Controller
             'user_id' => ['required', 'integer', Rule::in($teamUserIds)],
         ]);
 
-        $added = $controlRoom->users()->syncWithoutDetaching([$validated['user_id']])['attached'];
+        try {
+            $added = $controlRoom->users()->syncWithoutDetaching([$validated['user_id']])['attached'];
+        } catch (UniqueConstraintViolationException) {
+            $added = []; // added at the same moment by someone else, and audited there
+        }
 
         // EA-3 (S-08): who may see a room is an access change, audited like one.
         if ($added !== []) {

@@ -55,6 +55,8 @@ No copy is kept off the host yet (owner item). Every EA deploy is preceded by `b
 5. `php -r 'echo (new PDO("sqlite:database/database.sqlite"))->query("PRAGMA integrity_check")->fetchColumn(), PHP_EOL;'` must print `ok`.
 6. `php artisan up`; check `/up` (it queries the database) and `/login` (302 to `/sso/login`).
 
+**When the database is MariaDB** (being prepared; production still runs on SQLite) the same command writes `central-predeploy-<timestamp>.sql.gz` and `central-YYYY-MM-DD.sql.gz` with the server's own `mariadb-dump`, reads each copy back to the end and checks that every table is in it. Restore: `php artisan down`, empty the database, `gunzip -c <copy> | mariadb <database>`, then steps 4 and 6 above.
+
 **Restore from the nightly archive:** InfoDot `backups.yml` `mode=restore-test` proves an archive restores; a real restore follows that runbook in the InfoDot repository (decrypt, then steps 2 to 6 above).
 
 - Tables that cannot be rebuilt from Dot.Mines: `audit_log`, `shifts`, `shift_handovers`, `shift_unit_summaries`, `shift_lineups`, `lineup_*`, `shift_operator_assignments`, `downtime_classifications`, `operational_exceptions`, `exception_events`, `alert_events`, `operators`, `control_room_settings`, `shift_types`, `downtime_reasons`, `mines_connections` (encrypted tokens; `APP_KEY` must be backed up with them).

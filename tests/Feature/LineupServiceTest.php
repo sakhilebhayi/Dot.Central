@@ -478,12 +478,19 @@ class LineupServiceTest extends TestCase
         $face = $this->service->addFace($this->shift, ['location' => 'default:Loading area 1', 'kind' => 'LOADING', 'material' => 'Overburden', 'loader_ids' => [$this->loader->id]], $this->user, '07:00');
         $statements = [];
         DB::listen(function ($query) use (&$statements): void {
-            $statements[] = strtolower($query->sql);
+            $statements[] = str_replace('`', '"', strtolower($query->sql));
         });
 
         $this->service->place($this->shift, $face, $this->truck2, $this->user, '10:00');
 
         $inTransaction = array_values(array_filter($statements, fn (string $sql) => str_contains($sql, 'lineup_allocations') || str_contains($sql, 'from "equipment"')));
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            $this->assertStringContainsString('from "equipment"', $inTransaction[0], 'the machine row first, which serialises a first placement that has no stint to lock');
+            $this->assertStringContainsString('for update', $inTransaction[0]);
+            $this->assertStringStartsWith('update "lineup_allocations" set "updated_at"', $inTransaction[1]);
+
+            return;
+        }
         $this->assertStringStartsWith('update "lineup_allocations" set "updated_at"', $inTransaction[0], 'a write comes first: it takes the SQLite write lock');
         $this->assertStringContainsString('from "equipment"', $inTransaction[1], 'then the machine row itself, so Postgres serialises a first placement that has no stint to lock');
         $this->assertStringContainsString('select', $inTransaction[2]);

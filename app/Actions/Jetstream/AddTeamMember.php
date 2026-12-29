@@ -4,10 +4,13 @@ namespace App\Actions\Jetstream;
 
 use App\Models\Team;
 use App\Models\User;
+use App\Support\Fresh;
 use Closure;
 use Illuminate\Contracts\Validation\Rule;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Laravel\Jetstream\Contracts\AddsTeamMembers;
 use Laravel\Jetstream\Events\AddingTeamMember;
 use Laravel\Jetstream\Events\TeamMemberAdded;
@@ -21,17 +24,24 @@ class AddTeamMember implements AddsTeamMembers
      */
     public function add(User $user, Team $team, string $email, ?string $role = null): void
     {
-        Gate::forUser($user)->authorize('addTeamMember', $team);
+        // The team is held from the first question on: its owner cannot delete it, with their account, at the moment someone joins.
+        $newTeamMember = Fresh::of($team, function () use ($user, $team, $email, $role): User {
+            Gate::forUser($user)->authorize('addTeamMember', $team);
 
-        $this->validate($team, $email, $role);
+            $this->validate($team, $email, $role);
 
-        $newTeamMember = Jetstream::findUserByEmailOrFail($email);
+            $newTeamMember = Jetstream::findUserByEmailOrFail($email);
 
-        AddingTeamMember::dispatch($team, $newTeamMember);
+            AddingTeamMember::dispatch($team, $newTeamMember);
 
-        $team->users()->attach(
-            $newTeamMember, ['role' => $role]
-        );
+            try {
+                $team->users()->attach($newTeamMember, ['role' => $role]);
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['email' => __('This user already belongs to the team.')])->errorBag('addTeamMember');
+            }
+
+            return $newTeamMember;
+        });
 
         TeamMemberAdded::dispatch($team, $newTeamMember);
     }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\ForeignIndex;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -26,6 +27,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        ForeignIndex::keep('alerts', 'control_room_id');
+
         Schema::table('alerts', function (Blueprint $table) {
             $table->dropUnique(['control_room_id', 'source', 'external_id']);
             $table->dropConstrainedForeignId('equipment_id');

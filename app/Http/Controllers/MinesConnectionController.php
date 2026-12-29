@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ControlRoom;
 use App\Models\MinesConnection;
 use App\Rules\IntegrationUrl;
+use App\Support\Fresh;
 use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,7 +45,15 @@ class MinesConnectionController extends Controller
             'status' => ['nullable', Rule::in(['unverified', 'disabled'])],
         ]);
 
-        $existing = $controlRoom->minesConnection;
+        // The room is held: two people who save it at the same moment both see what is really stored.
+        Fresh::of($controlRoom, fn () => $this->store($controlRoom, $controlRoom->minesConnection()->first(), $validated));
+
+        return redirect()->route('control-rooms.show', $controlRoom)->with('status', 'Dot.Mines connection saved.');
+    }
+
+    /** @param array<string, mixed> $validated */
+    private function store(ControlRoom $controlRoom, ?MinesConnection $existing, array $validated): void
+    {
         $baseUrl = rtrim($validated['base_url'], '/');
 
         // EA-3 (S-04): the stored token is never sent to a new address on its own. Changing the address means typing
@@ -76,9 +85,7 @@ class MinesConnectionController extends Controller
             $attributes['status'] = $validated['status'];
         }
 
-        $connection = $controlRoom->minesConnection ?? new MinesConnection(['control_room_id' => $controlRoom->id]);
+        $connection = $existing ?? new MinesConnection(['control_room_id' => $controlRoom->id]);
         $connection->fill($attributes)->save();
-
-        return redirect()->route('control-rooms.show', $controlRoom)->with('status', 'Dot.Mines connection saved.');
     }
 }
