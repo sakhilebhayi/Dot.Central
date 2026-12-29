@@ -24,20 +24,24 @@ class AddTeamMember implements AddsTeamMembers
      */
     public function add(User $user, Team $team, string $email, ?string $role = null): void
     {
-        Gate::forUser($user)->authorize('addTeamMember', $team);
+        // The team is held from the first question on: its owner cannot delete it, with their account, at the moment someone joins.
+        $newTeamMember = Fresh::of($team, function () use ($user, $team, $email, $role): User {
+            Gate::forUser($user)->authorize('addTeamMember', $team);
 
-        $this->validate($team, $email, $role);
+            $this->validate($team, $email, $role);
 
-        $newTeamMember = Jetstream::findUserByEmailOrFail($email);
+            $newTeamMember = Jetstream::findUserByEmailOrFail($email);
 
-        AddingTeamMember::dispatch($team, $newTeamMember);
+            AddingTeamMember::dispatch($team, $newTeamMember);
 
-        try {
-            // The team is held: its owner cannot delete it, with their account, at the moment someone joins.
-            Fresh::of($team, fn () => $team->users()->attach($newTeamMember, ['role' => $role]));
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['email' => __('This user already belongs to the team.')])->errorBag('addTeamMember');
-        }
+            try {
+                $team->users()->attach($newTeamMember, ['role' => $role]);
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['email' => __('This user already belongs to the team.')])->errorBag('addTeamMember');
+            }
+
+            return $newTeamMember;
+        });
 
         TeamMemberAdded::dispatch($team, $newTeamMember);
     }
