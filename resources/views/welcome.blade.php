@@ -5,6 +5,12 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Dot.Central · Mining control room</title>
         <meta name="description" content="Dot.Central is the control-room operating system for a mining operation. It reads the fleet from Dot.Mines and turns it into shifts, line-ups, handovers, alerts and reports that operators act on.">
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="Dot.Central">
+        <meta property="og:title" content="Dot.Central: the control room for a mining shift">
+        <meta property="og:description" content="Dot.Central is the control-room operating system for a mining operation. It reads the fleet from Dot.Mines and turns it into shifts, line-ups, handovers, alerts and reports that operators act on.">
+        <meta property="og:url" content="{{ url('/') }}">
+        @include('partials.share-image')
 
         <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
         <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}">
